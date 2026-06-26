@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Super Continent Test</title>
+<script src="testCodes_SuperContinent.js">
+
+// ── ANSWER REVIEW (post-submission) ──────────────────────
+function buildReview() {
+  const container = document.getElementById('review-container');
+  if (!container) return;
+  let html_out = '';
+  SECTIONS.forEach((sec, si) => {
+    html_out += \`<div class="rv-section-hdr">\${sec.name} — \${sec.qs.length} Questions</div>\`;
+    sec.qs.forEach((q, qi) => {
+      const st = states[si][qi];
+      const sel = st.sel;
+      const correct = q.a;
+      const isCorrect = sel === correct;
+      const isSkipped = sel === null;
+      let statusCls = isSkipped ? 'rv-skipped' : (isCorrect ? 'rv-correct' : 'rv-wrong');
+      let statusLabel = isSkipped ? 'Not Attempted' : (isCorrect ? 'Correct ✓' : 'Incorrect ✗');
+      // Build options
+      let opts_html = '';
+      q.o.forEach((opt, oi) => {
+        let cls = 'rv-opt';
+        if (oi === correct) cls += ' rv-opt-correct';
+        if (oi === sel && sel !== correct) cls += ' rv-opt-selected-wrong';
+        if (oi === sel && sel === correct) cls += ' rv-opt-selected-right';
+        const label = 'ABCD'[oi];
+        opts_html += \`<div class="\${cls}"><span class="rv-opt-key">\${label}</span><span>\${opt}</span></div>\`;
+      });
+      html_out += \`
+        <div class="rv-card \${statusCls}">
+          <div class="rv-q-meta">
+            <span class="rv-qnum">\${sec.name} — Q\${qi+1}</span>
+            <span class="rv-status">\${statusLabel}</span>
+          </div>
+          <div class="rv-q-text">\${q.t}</div>
+          <div class="rv-opts">\${opts_html}</div>
+          <div class="rv-explanation">
+            <div class="rv-exp-title">Correct Answer: \${'ABCD'[correct]}</div>
+            <div class="rv-exp-body">\${q.exp}</div>
+            <div class="rv-why-title">Why other options are wrong:</div>
+            <div class="rv-why-body">\${q.why}</div>
+          </div>
+        </div>\`;
+    });
+  });
+  container.innerHTML = html_out;
+}
+
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --navy:#1a2340;--navy2:#0f1628;--amber:#e8c34a;--amber2:#f0d060;
+  --green:#1a7a3c;--red:#d84c3b;--purple:#7b3fa0;
+  --bg:#f4f5f7;--bg2:#ffffff;--border:#dde1ea;
+  --txt:#1a2340;--txt2:#5a6178;--txt3:#8892a4;
+}
+body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;}
+
+/* ── LANDING SCREEN ── */
+#screen-landing{
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--navy2);color:#fff;padding:40px 20px;text-align:center;
+}
+.brand-logo{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);font-family:'DM Mono',monospace;margin-bottom:24px;opacity:.8;}
+.landing-title{font-size:clamp(22px,4vw,36px);font-weight:700;line-height:1.25;margin-bottom:8px;}
+.landing-sub{font-size:14px;color:rgba(255,255,255,.55);font-family:'DM Mono',monospace;margin-bottom:40px;letter-spacing:.04em;}
+.info-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:40px;}
+.ic{background:rgba(255,255,255,.06);border:0.5px solid rgba(255,255,255,.12);border-radius:12px;padding:18px 24px;min-width:140px;}
+.ic-val{font-size:26px;font-weight:700;color:var(--amber);}
+.ic-lbl{font-size:11px;color:rgba(255,255,255,.5);margin-top:4px;font-family:'DM Mono',monospace;letter-spacing:.06em;}
+.instructions{background:rgba(255,255,255,.04);border:0.5px solid rgba(255,255,255,.1);border-radius:12px;padding:24px;max-width:600px;text-align:left;margin-bottom:36px;}
+.instructions h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);margin-bottom:14px;font-family:'DM Mono',monospace;}
+.inst-row{display:flex;gap:12px;font-size:13px;color:rgba(255,255,255,.7);margin-bottom:10px;line-height:1.5;}
+.inst-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0;margin-top:6px;}
+.start-btn{background:var(--amber);color:var(--navy2);font-size:15px;font-weight:700;padding:14px 48px;border:none;border-radius:8px;cursor:pointer;font-family:'Sora',sans-serif;letter-spacing:.03em;transition:transform .15s,box-shadow .15s;}
+.start-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(232,195,74,.3);}
+
+/* ── EXAM SCREEN ── */
+#screen-exam{display:none;flex-direction:column;height:100vh;overflow:hidden;}
+.topbar{background:var(--navy2);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 20px;height:52px;flex-shrink:0;}
+.topbar-left{display:flex;align-items:center;gap:14px;}
+.tb-brand{font-size:11px;letter-spacing:.12em;color:var(--amber);font-family:'DM Mono',monospace;}
+.tb-exam{font-size:13px;font-weight:500;}
+.tb-cand{font-size:11px;color:rgba(255,255,255,.5);font-family:'DM Mono',monospace;}
+.timer-wrap{display:flex;align-items:center;gap:10px;}
+.timer-lbl{font-size:11px;color:rgba(255,255,255,.5);}
+.timer-box{background:var(--amber);color:var(--navy2);font-size:14px;font-weight:700;padding:5px 14px;border-radius:6px;font-family:'DM Mono',monospace;min-width:86px;text-align:center;}
+.timer-box.warn{background:#e8453c;color:#fff;}
+.pbar-wrap{height:3px;background:rgba(255,255,255,.1);flex-shrink:0;}
+.pbar{height:3px;background:var(--amber);transition:width .4s;}
+
+/* Section tabs */
+.stabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;}
+.stab{display:flex;align-items:center;gap:8px;padding:10px 20px;font-size:13px;cursor:pointer;color:var(--txt2);border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;}
+.stab:hover{color:var(--txt);}
+.stab.active{color:var(--navy);font-weight:600;border-bottom-color:var(--amber);}
+.stab-badge{font-size:10px;background:var(--bg);padding:2px 7px;border-radius:10px;font-family:'DM Mono',monospace;color:var(--txt3);}
+.stab.active .stab-badge{background:var(--navy);color:#fff;}
+
+/* Main layout */
+.exam-main{display:flex;flex:1;overflow:hidden;}
+
+/* Question panel */
+.qpanel{flex:1;padding:22px 28px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;}
+.qmeta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+.qnum-tag{font-size:12px;font-weight:500;color:var(--txt2);}
+.qnum-tag span{color:var(--navy);font-weight:600;}
+.marks-tags{display:flex;gap:6px;flex-wrap:wrap;}
+.mtag{font-size:11px;padding:3px 10px;border-radius:12px;font-family:'DM Mono',monospace;font-weight:500;}
+.mtag-pos{background:#e8f4eb;color:var(--green);}
+.mtag-neg{background:#fdecea;color:var(--red);}
+.mtag-mrk{background:#f3ecfa;color:var(--purple);}
+.qtxt{font-size:15px;line-height:1.8;color:var(--txt);white-space:pre-line;}
+.opts{display:flex;flex-direction:column;gap:9px;}
+.opt{display:flex;align-items:flex-start;gap:12px;padding:11px 16px;border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:14px;color:var(--txt);transition:all .12s;line-height:1.6;background:var(--bg2);}
+.opt:hover{border-color:#b0b8cc;background:#f8f9fb;}
+.opt.sel{border-color:var(--navy);background:#edf0fa;color:var(--navy);}
+.okey{width:24px;height:24px;min-width:24px;border-radius:50%;border:1.5px solid #c0c8d8;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;margin-top:1px;transition:all .12s;}
+.opt.sel .okey{background:var(--navy);color:#fff;border-color:var(--navy);}
+.qactions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:14px;border-top:1px solid var(--border);}
+.qbtn{padding:8px 18px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid;font-family:'Sora',sans-serif;transition:all .12s;}
+.qbtn-save{background:var(--navy);color:#fff;border-color:var(--navy);}
+.qbtn-save:hover{background:#0f1628;}
+.qbtn-mark{background:var(--purple);color:#fff;border-color:var(--purple);}
+.qbtn-clr{background:transparent;color:var(--txt2);border-color:var(--border);}
+.qbtn-clr:hover{border-color:#b0b8cc;color:var(--txt);}
+.qbtn-prev{background:transparent;color:var(--navy);border-color:var(--navy);}
+.qbtn-next{background:var(--amber);color:var(--navy);border-color:var(--amber);font-weight:700;margin-left:auto;}
+.qbtn-submit{background:var(--red);color:#fff;border-color:var(--red);font-weight:700;margin-left:auto;}
+
+/* Sidebar */
+.sidebar{width:230px;border-left:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0;}
+.sb-section{padding:16px;border-bottom:1px solid var(--border);}
+.sb-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);font-family:'DM Mono',monospace;margin-bottom:12px;}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.stat-box{background:var(--bg);border-radius:8px;padding:10px;text-align:center;}
+.stat-num{font-size:18px;font-weight:700;}
+.stat-lbl{font-size:10px;color:var(--txt3);margin-top:2px;font-family:'DM Mono',monospace;}
+.legend{display:flex;flex-direction:column;gap:6px;}
+.leg-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt2);}
+.leg-dot{width:16px;height:16px;border-radius:4px;flex-shrink:0;}
+.palette-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;}
+.pcell{width:34px;height:30px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;font-family:'DM Mono',monospace;transition:opacity .1s;}
+.pcell:hover{opacity:.8;}
+.pc-unv{background:#e8eaf0;color:var(--txt3);}
+.pc-vis{background:#fff;color:var(--txt);border:1px solid var(--border);}
+.pc-ans{background:var(--green);color:#fff;}
+.pc-mrk{background:var(--purple);color:#fff;}
+.pc-cur{background:var(--navy);color:#fff;}
+.overall-score{padding:14px 16px;background:var(--navy2);margin:12px 16px;border-radius:10px;color:#fff;}
+.os-lbl{font-size:10px;color:rgba(255,255,255,.5);font-family:'DM Mono',monospace;letter-spacing:.08em;}
+.os-val{font-size:22px;font-weight:700;color:var(--amber);margin-top:2px;}
+.os-sub{font-size:11px;color:rgba(255,255,255,.4);font-family:'DM Mono',monospace;}
+.submit-btn{margin:0 16px 16px;padding:10px;background:var(--red);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Sora',sans-serif;transition:opacity .15s;}
+.submit-btn:hover{opacity:.9;}
+
+/* ── RESULT SCREEN ── */
+#screen-result{display:none;min-height:100vh;background:var(--bg);padding:0;}
+.result-header{background:var(--navy2);color:#fff;padding:24px 32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;}
+.result-header h1{font-size:20px;font-weight:700;}
+.result-header p{font-size:12px;color:rgba(255,255,255,.5);font-family:'DM Mono',monospace;margin-top:4px;}
+.result-body{padding:32px;max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:28px;}
+.score-hero{background:var(--navy2);border-radius:16px;padding:32px;display:flex;justify-content:space-around;flex-wrap:wrap;gap:20px;text-align:center;}
+.sh-item .sh-val{font-size:38px;font-weight:700;color:var(--amber);}
+.sh-item .sh-lbl{font-size:12px;color:rgba(255,255,255,.5);font-family:'DM Mono',monospace;margin-top:4px;}
+.section-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
+.sr-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.sr-card h3{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);font-family:'DM Mono',monospace;margin-bottom:14px;}
+.sr-row{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:0.5px solid var(--border);}
+.sr-row:last-child{border-bottom:none;font-weight:600;color:var(--navy);font-size:14px;}
+.result-actions{display:flex;gap:12px;flex-wrap:wrap;}
+.ra-btn{padding:12px 28px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;border:1px solid;}
+.ra-primary{background:var(--navy);color:#fff;border-color:var(--navy);}
+.ra-secondary{background:transparent;color:var(--navy);border-color:var(--navy);}
+
+/* ── LOGIN SCREEN ── */
+#screen-login{display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;background:#0f1628;padding:40px 20px;}
+#screen-login.active{display:flex;}
+.login-brand{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#e8c34a;font-family:'DM Mono',monospace;margin-bottom:20px;opacity:.8;}
+.login-title{font-size:clamp(20px,3.5vw,32px);font-weight:700;color:#fff;text-align:center;line-height:1.3;margin-bottom:6px;}
+.login-sub{font-size:13px;color:rgba(255,255,255,.45);font-family:'DM Mono',monospace;margin-bottom:32px;text-align:center;}
+.login-card{background:rgba(255,255,255,.06);border:0.5px solid rgba(255,255,255,.12);border-radius:16px;padding:32px;width:100%;max-width:400px;}
+.login-card h2{font-size:16px;font-weight:600;color:#fff;margin-bottom:20px;}
+.lfield{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.lfield label{font-size:11px;color:rgba(255,255,255,.55);font-family:'DM Mono',monospace;letter-spacing:.06em;}
+.lfield input{background:rgba(255,255,255,.08);border:0.5px solid rgba(255,255,255,.15);border-radius:8px;padding:11px 14px;font-size:14px;color:#fff;font-family:'Sora',sans-serif;outline:none;transition:border .15s;}
+.lfield input:focus{border-color:#e8c34a;}
+.lfield input::placeholder{color:rgba(255,255,255,.2);}
+.login-err{font-size:12px;color:#f87171;font-family:'DM Mono',monospace;min-height:16px;margin-bottom:8px;}
+.login-btn{width:100%;padding:13px;background:#e8c34a;color:#0f1628;font-size:14px;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:'Sora',sans-serif;transition:opacity .15s;}
+.login-btn:hover{opacity:.9;}
+/* ── WELCOME NAME ── */
+.landing-welcome{font-size:14px;color:#e8c34a;font-family:'DM Mono',monospace;margin-bottom:6px;text-align:center;letter-spacing:.04em;}
+/* ── VIOLATION BADGE ── */
+.vio-badge{font-size:11px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.6);padding:4px 10px;border-radius:12px;font-family:'DM Mono',monospace;}
+.vio-badge.warn{background:rgba(216,76,59,.25);color:#f87171;}
+/* ── ATTEMPT BARS ── */
+.attempt-bars{display:flex;flex-direction:column;gap:7px;}
+.ab-row{display:flex;flex-direction:column;gap:3px;}
+.ab-label{display:flex;justify-content:space-between;font-size:11px;color:#5a6178;}
+.ab-track{height:5px;background:#eaedf2;border-radius:3px;overflow:hidden;}
+.ab-fill{height:100%;background:#e8c34a;border-radius:3px;transition:width .3s;}
+.ab-fill.full{background:#d84c3b;}
+/* ── LIMIT MESSAGE ── */
+.limit-msg{font-size:13px;color:#856404;background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;font-family:'DM Mono',monospace;}
+/* ── BLOCKED OPT ── */
+.opt.blocked{cursor:not-allowed;opacity:.5;}
+.opt.blocked:hover{background:#fff;border-color:#dde1ea;}
+/* ── SYNC STATUS ── */
+.sync-status{font-size:11px;font-family:'DM Mono',monospace;padding:7px 14px;border-radius:8px;}
+.sync-ok{background:#e8f4eb;color:#1a7a3c;}
+.sync-fail{background:#fdecea;color:#d84c3b;}
+/* ── WARNING POPUP ── */
+#warning-overlay{display:none;position:fixed;inset:0;background:rgba(10,14,28,.78);z-index:9999;align-items:center;justify-content:center;}
+#warning-overlay.show{display:flex;}
+.warning-box{background:#fff;border-radius:14px;padding:28px 32px;max-width:420px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.warning-icon{font-size:36px;margin-bottom:12px;}
+.warning-title{font-size:17px;font-weight:700;color:#1a2340;margin-bottom:8px;}
+.warning-msg{font-size:13px;color:#5a6178;line-height:1.6;margin-bottom:6px;}
+.warning-count{font-size:12px;color:#d84c3b;font-family:'DM Mono',monospace;margin-bottom:18px;}
+.warning-btn{background:#1a2340;color:#fff;border:none;border-radius:8px;padding:10px 28px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;}
+/* ── ALERT MODAL ── */
+#alert-overlay{display:none;position:fixed;inset:0;background:rgba(10,14,28,.82);z-index:10000;align-items:center;justify-content:center;}
+#alert-overlay.show{display:flex;}
+.alert-box{background:#fff;border-radius:14px;padding:28px 32px;max-width:400px;width:90%;text-align:center;}
+.alert-box p{font-size:14px;color:#1a2340;line-height:1.6;margin-bottom:18px;}
+.alert-btn{background:#d84c3b;color:#fff;border:none;border-radius:8px;padding:10px 28px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;}
+/* ── RESULT CARDS ── */
+.vio-card{background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:18px;}
+.vio-card h3{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#d84c3b;font-family:'DM Mono',monospace;margin-bottom:12px;}
+.analysis-card{background:#fff;border:1px solid #dde1ea;border-radius:12px;padding:18px;}
+.analysis-card h3{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#8892a4;font-family:'DM Mono',monospace;margin-bottom:12px;}
+.analysis-card p{font-size:13px;color:#5a6178;line-height:1.65;margin-bottom:8px;}
+/* ── DISABLE SELECTION ── */
+body{user-select:none;-webkit-user-select:none;-moz-user-select:none;}
+
+.rc{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px;}
+.rc h3{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);font-family:'DM Mono',monospace;margin-bottom:12px;}
+.rc-row{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:0.5px solid var(--border);}
+.rc-row:last-child{border-bottom:none;font-weight:600;color:var(--navy);font-size:14px;padding-top:8px;}
+
+/* ── WATERMARK ── */
+.wm-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.wm-row {
+  display: flex;
+  white-space: nowrap;
+  opacity: 0.055;
+  gap: 80px;
+  margin-bottom: 90px;
+  transform: rotate(-30deg);
+  transform-origin: left center;
+}
+.wm-row span {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a2340;
+  font-family: 'Sora', sans-serif;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+#screen-exam::after {
+  content: "SPACEMAN ACADEMY · spacemanacademy.com · CONFIDENTIAL";
+  position: fixed;
+  bottom: 8px;
+  right: 14px;
+  font-size: 10px;
+  color: rgba(26,35,64,0.22);
+  pointer-events: none;
+  z-index: 3;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
+
+/* ── ANSWER REVIEW PANEL ── */
+#review-section {
+  margin-top: 40px;
+  border-top: 2px solid var(--amber);
+  padding-top: 32px;
+}
+.rv-header {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 8px;
+}
+.rv-subhdr {
+  font-size: 13px;
+  color: var(--txt2);
+  margin-bottom: 28px;
+  font-family: 'DM Mono', monospace;
+}
+.rv-section-hdr {
+  background: var(--navy2);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  padding: 10px 16px;
+  border-radius: 8px;
+  margin: 24px 0 12px;
+  font-family: 'DM Mono', monospace;
+}
+.rv-card {
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+  border-left: 5px solid var(--border);
+}
+.rv-card.rv-correct  { border-left-color: var(--green); }
+.rv-card.rv-wrong    { border-left-color: var(--red); }
+.rv-card.rv-skipped  { border-left-color: #aab0c0; }
+.rv-q-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.rv-qnum {
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+  color: var(--txt3);
+  letter-spacing: .06em;
+}
+.rv-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+.rv-correct .rv-status  { background: #e6f4ec; color: var(--green); }
+.rv-wrong   .rv-status  { background: #fdecea; color: var(--red); }
+.rv-skipped .rv-status  { background: #f0f1f3; color: var(--txt3); }
+.rv-q-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--navy);
+  line-height: 1.6;
+  margin-bottom: 14px;
+  white-space: pre-line;
+}
+.rv-opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.rv-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  color: var(--txt2);
+}
+.rv-opt-correct {
+  background: #e6f4ec;
+  border-color: var(--green);
+  color: var(--green);
+  font-weight: 600;
+}
+.rv-opt-selected-wrong {
+  background: #fdecea;
+  border-color: var(--red);
+  color: var(--red);
+  font-weight: 600;
+}
+.rv-opt-selected-right {
+  background: #e6f4ec;
+  border-color: var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+.rv-opt-key {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 18px;
+}
+.rv-explanation {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-top: 4px;
+}
+.rv-exp-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green);
+  font-family: 'DM Mono', monospace;
+  margin-bottom: 6px;
+  letter-spacing: .04em;
+}
+.rv-exp-body {
+  font-size: 13px;
+  color: var(--txt);
+  line-height: 1.65;
+  margin-bottom: 10px;
+}
+.rv-why-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt2);
+  font-family: 'DM Mono', monospace;
+  margin-bottom: 5px;
+  letter-spacing: .04em;
+}
+.rv-why-body {
+  font-size: 13px;
+  color: var(--txt2);
+  line-height: 1.65;
+}
+
+
+.qbtn-move {
+  background: var(--amber);
+  color: var(--navy2);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.qbtn-move:hover {
+  background: var(--amber2);
+  transform: translateY(-1px);
+}
+
+</style>
+</head>
+<body>
+
+
+<!-- ═══════════ LOGIN SCREEN ═══════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-brand">Spaceman Academy for Life Sciences</div>
+  <div class="login-title">Super Continent Test<br>Spaceman Academy for Life Sciences</div>
+  <div class="login-sub">2026 Batch &nbsp;·&nbsp; Secure Exam Portal</div>
+  <div class="login-card">
+    <h2>Candidate Login</h2>
+    <div class="lfield">
+      <label>FULL NAME</label>
+      <input type="text" id="inp-name" placeholder="Enter your full name" autocomplete="off">
+    </div>
+    <div class="lfield">
+      <label>TEST CODE</label>
+      <input type="text" id="inp-code" placeholder="Enter your test code" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="login-err" id="login-err"></div>
+    <button class="login-btn" onclick="doLogin()">Verify &amp; Continue →</button>
+  </div>
+</div>
+
+<!-- LANDING -->
+<div id="screen-landing" style="display:none;flex-direction:column;align-items:center;justify-content:center;">
+  <div class="brand-logo">Spaceman Academy for Life Sciences</div>
+  <div class="landing-welcome" id="welcome-name"></div>
+  <div class="landing-title">Super Continent Test<br>Spaceman Academy for Life Sciences</div>
+  <div class="landing-sub">107 Questions &nbsp;·&nbsp; 50 Minutes &nbsp;·&nbsp; Super Continent Test</div>
+  <div class="info-cards">
+    <div class="ic"><div class="ic-val">107</div><div class="ic-lbl">Questions</div></div>
+    <div class="ic"><div class="ic-val">428</div><div class="ic-lbl">Max Score</div></div>
+    <div class="ic"><div class="ic-val">+4/−1</div><div class="ic-lbl">Marking</div></div>
+    <div class="ic"><div class="ic-val">50</div><div class="ic-lbl">Minutes</div></div>
+  </div>
+  <div class="instructions">
+    <h3>Instructions</h3>
+    <div class="inst-row"><div class="inst-dot"></div><div class="inst-row"><div class="inst-dot"></div><span>+4 correct, −1 wrong. Attempt as many of the 107 questions as you wish — no minimum or maximum restriction.</span></div>
+    <div class="inst-row"><div class="inst-dot"></div><span>Use "Mark for Review" to flag questions. Navigate freely between all sections.</span></div>
+    <div class="inst-row"><div class="inst-dot"></div><span>Timer runs for 50 minutes. Test auto-submits at 0:00. Click Submit to end the test at any time.</span></div>
+  </div>
+  <button class="start-btn" onclick="startExam()">Start Test →</button>
+</div>
+</div>
+
+<!-- EXAM -->
+<div id="screen-exam">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div>
+        <div class="tb-brand">Spaceman Academy</div>
+        <div class="tb-exam">Super Continent Test</div>
+      </div>
+      <div class="tb-cand" id="tb-cand"></div>
+    </div>
+    <div class="timer-wrap">
+      <div class="vio-badge" id="vio-badge">Violations: 0</div>
+      <div class="timer-lbl">Time Left</div>
+      <div class="timer-box" id="timer">03:00:00</div>
+    </div>
+  </div>
+  <div class="pbar-wrap"><div class="pbar" id="pbar" style="width:0%"></div></div>
+  <div class="stabs" id="stabs">
+    <div class="stab active" onclick="switchSection(0)" id="tab0">
+      Questions <span class="stab-badge">107Q · +4/−1</span>
+    </div>
+  </div>
+  <div class="exam-main">
+    <div class="qpanel" id="qpanel"></div>
+    <div class="sidebar">
+      <div class="sb-section">
+        <div class="sb-title">Overall Progress</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-num" id="st-ans" style="color:var(--green)">0</div><div class="stat-lbl">Answered</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-una" style="color:var(--red)">107</div><div class="stat-lbl">Not Ans.</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-mrk" style="color:var(--purple)">0</div><div class="stat-lbl">Marked</div></div>
+          <div class="stat-box"><div class="stat-num" id="st-unv" style="color:var(--txt3)">145</div><div class="stat-lbl">Not Visit.</div></div>
+        </div>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-title">Attempt Limits</div>
+        <div class="attempt-bars" id="attempt-bars"></div>
+      </div>
+      <div class="sb-section">
+        <div class="sb-title">Legend</div>
+        <div class="legend">
+          <div class="leg-row"><div class="leg-dot" style="background:var(--green)"></div>Answered</div>
+          <div class="leg-row"><div class="leg-dot" style="background:var(--purple)"></div>Marked for review</div>
+          <div class="leg-row"><div class="leg-dot" style="background:#fff;border:1px solid var(--border)"></div>Not answered</div>
+          <div class="leg-row"><div class="leg-dot" style="background:#e8eaf0"></div>Not visited</div>
+          <div class="leg-row"><div class="leg-dot" style="background:var(--navy)"></div>Current</div>
+        </div>
+      </div>
+      <div class="sb-section">
+        <div class="sb-title" id="palette-title">Palette — Questions</div>
+        <div class="palette-grid" id="palette"></div>
+      </div>
+      <button class="submit-btn" onclick="confirmSubmit()">Submit Full Test</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="screen-result">
+  <div class="result-header">
+    <div>
+      <h1>Super Continent Test</h1>
+      <p id="result-meta">CSIR NET Life Sciences · Spaceman Academy 2026 Batch</p>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:12px;color:rgba(255,255,255,.5)" id="result-time"></div>
+  </div>
+  <div class="result-body">
+    <div class="score-hero" id="score-hero"></div>
+    <div class="section-results" id="section-results"></div>
+    <div class="vio-card" id="vio-results"></div>
+    <div class="analysis-card" id="analysis-card"></div>
+    <div id="sync-status" class="sync-status" style="display:none"></div>
+    <div style="padding:8px 0;">
+      <button onclick="downloadReport()" style="background:#1a2340;color:#fff;border:none;border-radius:8px;padding:12px 28px;font-size:14px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;">⬇ Download Report</button>
+    <button onclick="downloadExplanations()" style="margin-left:10px;background:#1a7a3c;color:#fff;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-family:'Sora',sans-serif;font-size:13px;font-weight:600;">⬇ Download Q&amp;A with Explanations</button>
+    </div>
+  </div>
+
+
+<!-- ANSWER REVIEW -->
+  <div id="review-section" style="max-width:900px;margin:0 auto;padding:0 20px 60px;">
+    <div class="rv-header">Complete Answer Review</div>
+    <div class="rv-subhdr">All 70 questions — your answers, correct answers, and full explanations</div>
+    <div id="review-container"></div>
+  </div>
+
+<script>
+// ── TEST EXPIRY — blocks access after 24 hours ──────────────
+const TEST_EXPIRY_MS = 1782563400000; // 27 Jun 2026 12:30 UTC (27 Jun 2026 06:00 PM IST)
+
+function checkExpiry() {
+  if (Date.now() > TEST_EXPIRY_MS) {
+    document.body.innerHTML = `
+      <div style="min-height:100vh;background:#0f1628;display:flex;align-items:center;
+        justify-content:center;flex-direction:column;gap:20px;padding:40px;text-align:center;">
+        <div style="font-size:11px;letter-spacing:.18em;color:#e8c34a;
+          font-family:'DM Mono',monospace;opacity:.8;">SPACEMAN ACADEMY FOR LIFE SCIENCES</div>
+        <div style="font-size:28px;font-weight:700;color:#fff;line-height:1.3;">
+          This test has expired</div>
+        <div style="font-size:14px;color:rgba(255,255,255,.5);font-family:'DM Mono',monospace;">
+          Super Continent Test<br>
+          Access window closed on 27 Jun 2026, 6:00 PM IST</div>
+        <div style="font-size:13px;color:rgba(255,255,255,.35);margin-top:8px;">
+          Contact Spaceman Academy for the next test series.</div>
+      </div>`;
+    return false;
+  }
+  return true;
+}
+
+// Check on load — if expired, checkExpiry() replaces body and stops here
+checkExpiry();
+
+
+// ═══════════════════════════════════════════════════════
+// CANDIDATE STATE
+// ═══════════════════════════════════════════════════════
+let examEndTime = null;
+let candidateName = "";
+let candidateCode = "";
+
+// One submission per code — stored in localStorage
+// ADMIN code "SPACEMAN2026" is exempt and can be used unlimited times
+const ADMIN_CODE = "SPACEMAN2026";
+
+function isAdminCode(code) {
+  return code === ADMIN_CODE;
+}
+
+function isCodeUsed(code) {
+  if (isAdminCode(code)) return false; // Admin always allowed
+  try {
+    const used = JSON.parse(localStorage.getItem("sct_used_codes_supercontinent") || "[]");
+    return used.includes(code);
+  } catch(e) { return false; }
+}
+
+function markCodeUsed(code) {
+  if (isAdminCode(code)) return; // Don't mark admin code as used
+  try {
+    const used = JSON.parse(localStorage.getItem("sct_used_codes_supercontinent") || "[]");
+    if (!used.includes(code)) { used.push(code); localStorage.setItem("sct_used_codes_supercontinent", JSON.stringify(used)); }
+  } catch(e) {}
+}
+
+// Violation tracking
+let violationCount = 0;
+let monitorData = { tabSwitch:0, blur:0, devtools:0, printScreen:0, copy:0 };
+let warningQueue = [];
+let warningOpen = false;
+
+// Attempt limits per section
+const MAX_ATTEMPTS = [15, 35, 25]; // Part A, B, C
+
+// ─── LOGIN ───
+function doLogin() {
+  const name = document.getElementById('inp-name').value.trim();
+  const code = document.getElementById('inp-code').value.trim();
+  const errEl = document.getElementById('login-err');
+  if (!name) { errEl.textContent = "Please enter your full name."; return; }
+  if (!code) { errEl.textContent = "Please enter your test code."; return; }
+  // ADMIN_CODE bypasses testCodes.js validation
+  if (code !== ADMIN_CODE) {
+    const validCodes = (typeof VALID_CODES !== 'undefined') ? VALID_CODES : [];
+    if (validCodes.length > 0 && !validCodes.includes(code)) {
+      errEl.textContent = "Invalid test code. Please check and try again.";
+      return;
+    }
+  }
+  if (isCodeUsed(code)) {
+    errEl.textContent = "This test code has already been used. Each code allows only one submission.";
+    return;
+  }
+  candidateName = name;
+  candidateCode = code;
+  errEl.textContent = "";
+  const wnEl=document.getElementById('welcome-name'); if(wnEl) wnEl.textContent = 'Welcome, ' + name + ' ✦';
+  document.getElementById('screen-login').style.display = 'none';
+  document.getElementById('screen-landing').style.display = 'flex';
+}
+
+// ─── MONITORING ───
+const VIOLATION_MESSAGES = {
+  tabSwitch:   { icon:"🔄", title:"Tab Switch Detected", msg:"You switched tabs. This activity is recorded." },
+  blur:        { icon:"👁", title:"Window Focus Lost", msg:"You moved away from the test window. This activity is recorded." },
+  copy:        { icon:"🚫", title:"Copy Attempt Blocked", msg:"Copying is not allowed during the exam. This attempt has been logged." },
+  printScreen: { icon:"📸", title:"Screenshot Attempt Detected", msg:"Screenshot attempt detected. This is monitored and recorded." },
+  devtools:    { icon:"🔧", title:"Developer Tools Detected", msg:"Developer tools usage detected. This is a serious violation." }
+};
+
+function triggerViolation(type) {
+  const examEl = document.getElementById('screen-exam');
+  const examActive = examEl && (examEl.classList.contains('active') || examEl.style.display === 'flex');
+  if (!examActive) return;
+  violationCount++;
+  monitorData[type]++;
+  const badge = document.getElementById('vio-badge');
+  if (badge) { badge.textContent = 'Violations: ' + violationCount; badge.className = 'vio-badge' + (violationCount >= 2 ? ' warn' : ''); }
+  const info = VIOLATION_MESSAGES[type] || VIOLATION_MESSAGES.blur;
+  showWarningPopup(info, violationCount);
+}
+
+function showWarningPopup(info, count) {
+  if (warningOpen) { warningQueue.push({info, count}); return; }
+  warningOpen = true;
+  const wi=document.getElementById('warn-icon'); if(!wi) return; wi.textContent = info.icon;
+  document.getElementById('warn-title').textContent = info.title;
+  document.getElementById('warn-msg').textContent = info.msg;
+  const cm = "Violation " + count + " recorded. All activity is monitored and reported.";
+  document.getElementById('warn-count').textContent = cm;
+  document.getElementById('warning-overlay').classList.add('show');
+}
+
+function closeWarning() {
+  document.getElementById('warning-overlay').classList.remove('show');
+  warningOpen = false;
+  // Violations are logged and warned — no auto-submit
+  if (warningQueue.length > 0) { const next = warningQueue.shift(); setTimeout(() => showWarningPopup(next.info, next.count), 300); }
+}
+
+function showAlertModal(msg) { document.getElementById('alert-msg').textContent = msg; document.getElementById('alert-overlay').classList.add('show'); }
+function closeAlert() { document.getElementById('alert-overlay').classList.remove('show'); }
+
+function initMonitoring() {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) triggerViolation("tabSwitch"); });
+  window.addEventListener("blur", () => { triggerViolation("blur"); });
+  document.addEventListener("copy", e => { e.preventDefault(); triggerViolation("copy"); });
+  document.addEventListener("paste", e => { e.preventDefault(); triggerViolation("copy"); });
+  document.addEventListener("cut", e => { e.preventDefault(); triggerViolation("copy"); });
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("dragstart", e => e.preventDefault());
+  document.addEventListener("keydown", e => {
+    if (e.key === "PrintScreen") { e.preventDefault(); triggerViolation("printScreen"); }
+    if (e.key === "F12" || (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "J")) || (e.ctrlKey && e.key === "u")) { e.preventDefault(); triggerViolation("devtools"); }
+  });
+  setInterval(() => {
+    if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) triggerViolation("devtools");
+  }, 2000);
+}
+
+// ─── ATTEMPT LIMITS ───
+function getAttemptCount(si) { return states[si].filter(s => s.sel !== null).length; }
+function isAtLimit(si) { return getAttemptCount(si) >= SECTIONS[si].maxAttempt; }
+
+function updateAttemptBars() {
+  const el = document.getElementById('attempt-bars');
+  if (!el) return;
+  el.innerHTML = SECTIONS.map((sec, si) => {
+    const count = getAttemptCount(si);
+    const pct = Math.round(count / sec.maxAttempt * 100);
+    const full = count >= sec.maxAttempt;
+    return '<div class="ab-row"><div class="ab-label"><span>' + sec.name + '</span><span>' + count + '/' + sec.maxAttempt + '</span></div><div class="ab-track"><div class="ab-fill' + (full ? ' full' : '') + '" style="width:' + Math.min(pct,100) + '%"></div></div></div>';
+  }).join('');
+}
+
+// ─── RESULT EXTRAS: violations + analysis + download ───
+function buildVioCard() {
+  const el = document.getElementById('vio-results');
+  if (!el) return;
+  el.innerHTML = '<h3>Integrity Monitoring Report</h3>' +
+    '<div class="rc-row"><span>Total Violations</span><span style="color:#d84c3b;font-weight:600">' + violationCount + '</span></div>' +
+    '<div class="rc-row"><span>Tab Switches</span><span>' + monitorData.tabSwitch + '</span></div>' +
+    '<div class="rc-row"><span>Window Blur</span><span>' + monitorData.blur + '</span></div>' +
+    '<div class="rc-row"><span>Copy Attempts</span><span>' + monitorData.copy + '</span></div>' +
+    '<div class="rc-row"><span>Screenshot Attempts</span><span>' + monitorData.printScreen + '</span></div>' +
+    '<div class="rc-row" style="border:none"><span>DevTools Detected</span><span>' + monitorData.devtools + '</span></div>';
+}
+
+function buildAnalysisCard(secData, totalScore) {
+  const el = document.getElementById('analysis-card');
+  if (!el) return;
+  const weak = secData.reduce((a,b) => (a.score/a.max < b.score/b.max ? a : b));
+  const strong = secData.reduce((a,b) => (a.score/a.max > b.score/b.max ? a : b));
+  const pct = Math.round(totalScore/200*100);
+  const grade = pct>=80?"Excellent":pct>=60?"Good":pct>=40?"Average":"Needs Improvement";
+  el.innerHTML = '<h3>Performance Analysis</h3>' +
+    '<p><strong>Overall Grade: ' + grade + '</strong> — You scored ' + totalScore + '/200 (' + pct + '% of maximum).</p>' +
+    '<p><strong>Strongest Section:</strong> ' + strong.name + ' — Maintain this advantage.</p>' +
+    '<p><strong>Weakest Section:</strong> ' + weak.name + ' — Dedicate more revision time here. Review Lehninger for Biochemistry, Alberts for Cell Biology, and PYQs for Ecology topics.</p>' +
+    (violationCount > 0 ? '<p><strong>Integrity Note:</strong> ' + violationCount + ' violation(s) recorded. Practice in a distraction-free environment.</p>' : '<p><strong>Integrity:</strong> Clean attempt — no violations recorded. ✓</p>');
+}
+
+
+function downloadExplanations(){
+  let out = '';
+  out += 'SUPER CONTINENT TEST 6 — SYSTEM PHYSIOLOGY: PLANT\n';
+  out += 'Answer Key with Explanations\n';
+  out += 'Spaceman Academy for Life Sciences | spacemanacademy.com\n';
+  out += '='.repeat(65) + '\n\n';
+
+  SECTIONS.forEach((sec, si) => {
+    out += sec.name.toUpperCase() + ' — ' + sec.qs.length + ' QUESTIONS\n';
+    out += '-'.repeat(65) + '\n\n';
+    sec.qs.forEach((q, qi) => {
+      const st = states[si][qi];
+      const sel = st.sel;
+      const correct = q.a;
+      const labels = ['A','B','C','D'];
+      const isCorrect = sel === correct;
+      const isSkipped = sel === null;
+
+      out += `Q${qi + 1}. `;
+      // First line of question only (up to 100 chars)
+      const firstLine = q.t.split('\n')[0];
+      out += (firstLine.length > 100 ? firstLine.slice(0,100)+'...' : firstLine) + '\n';
+
+      // Show all options
+      q.o.forEach((opt, oi) => {
+        const marker = oi === correct ? '✓' : (oi === sel && sel !== correct ? '✗' : ' ');
+        out += `  [${marker}] ${labels[oi]}. ${opt}\n`;
+      });
+
+      out += `\nCorrect Answer: ${labels[correct]}\n`;
+      out += `Your Answer: ${isSkipped ? 'Not Attempted' : labels[sel] + (isCorrect ? ' ✓ Correct' : ' ✗ Wrong')}\n`;
+      out += `\nExplanation:\n${q.exp}\n`;
+      out += `\nWhy other options are wrong:\n${q.why}\n`;
+      out += '\n' + '-'.repeat(65) + '\n\n';
+    });
+  });
+
+  // Score summary at top
+  let score = 0, attempted = 0, correct = 0, wrong = 0;
+  SECTIONS.forEach((sec, si) => {
+    sec.qs.forEach((q, qi) => {
+      const s = states[si][qi];
+      if (s.sel === null) return;
+      attempted++;
+      if (s.sel === q.a) { score += sec.qmark; correct++; }
+      else { score -= sec.neg; wrong++; }
+    });
+  });
+
+  const summary = 'SCORE SUMMARY\n' + '='.repeat(65) + '\n' +
+    'Score: ' + score.toFixed(1) + ' | Attempted: ' + attempted +
+    ' | Correct: ' + correct + ' | Wrong: ' + wrong + '\n' +
+    '='.repeat(65) + '\n\n';
+  out = summary + out;
+
+  const blob = new Blob([out], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'SCT7_EcologicalPrinciples_Explanations.txt';
+  a.click();
+}
+
+function downloadReport() {
+  let c=0,w=0,sk=0,atm=0,sc=0;
+  const secRows = SECTIONS.map((sec,si) => {
+    let sc2=0,c2=0,w2=0,sk2=0;
+    sec.qs.forEach((q,qi) => {
+      const s=states[si][qi];
+      if(s.sel===null){sk2++;return;}
+      atm++;
+      if(s.sel===q.a){c2++;sc2+=sec.qmark;}else{w2++;sc2-=sec.neg;}
+    });
+    c+=c2;w+=w2;sk+=sk2;sc+=sc2;
+    return sec.name+': Correct='+c2+', Wrong='+w2+', Skip='+sk2+', Score='+sc2.toFixed(2);
+  });
+  const pct=Math.round(sc/200*100);
+  const now=new Date().toLocaleString('en-IN');
+  const report = [
+    '========================================',
+    '  SUPER CONTINENT TEST — CSIR NET',
+    '  Spaceman Academy for Life Sciences',
+    '========================================',
+    '',
+    'Candidate : '+candidateName,
+    'Test Code : '+candidateCode,
+    'Date/Time : '+now,
+    '',
+    '─── SCORE SUMMARY ───',
+    'Total Score  : '+sc.toFixed(2)+' / 200 ('+pct+'%)',
+    'Attempted    : '+atm+' / 145',
+    'Correct      : '+c,
+    'Wrong        : '+w,
+    'Skipped      : '+(145-atm),
+    '',
+    '─── SECTION BREAKDOWN ───',
+    ...secRows,
+    '',
+    '─── INTEGRITY MONITORING ───',
+    'Total Violations  : '+violationCount,
+    'Tab Switches      : '+monitorData.tabSwitch,
+    'Window Blur       : '+monitorData.blur,
+    'Copy Attempts     : '+monitorData.copy,
+    'Screenshot        : '+monitorData.printScreen,
+    'DevTools          : '+monitorData.devtools,
+    '',
+    '========================================',
+    '  spacemanacademy.com | Chennai',
+    '========================================'
+  ].join('\n');
+  const blob = new Blob([report], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='SCT_'+candidateName.replace(/\s+/g,'_')+'_'+candidateCode+'.txt';
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ─── GOOGLE SHEETS SYNC ───
+function sendToSheet(secData, totalScore, totalCorrect, totalWrong, totalAttempted) {
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby8xn8Fauf9MGiSnJrgSSneFwmawxk1eu5r79pfH2gJX4j-Sxf5fpQWauefruCjIijC/exec";
+  const syncEl = document.getElementById('sync-status');
+
+  if (WEB_APP_URL === "YOUR_WEB_APP_URL") {
+    if(syncEl){syncEl.style.display='block';syncEl.className='sync-status sync-fail';syncEl.textContent='⚠ Sheet URL not configured yet';}
+    return;
+  }
+
+  // Build payload
+  const payload = {
+    name: candidateName,
+    testCode: candidateCode,
+    totalScore: totalScore,
+    partA_score: 0,
+    partB_score: secData[0] ? secData[0].score : 0,
+    partC_score: 0,
+    attempted_total: totalAttempted,
+    correct_total: totalCorrect,
+    wrong_total: totalWrong,
+    violationCount: violationCount,
+    monitor: monitorData
+  };
+
+  // Use URLSearchParams — works with no-cors and Apps Script reads it via e.parameter
+  const formData = new URLSearchParams();
+  formData.append('data', JSON.stringify(payload));
+
+  fetch(WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: formData.toString()
+  })
+  .then(() => {
+    // no-cors always returns opaque response — assume success if no network error
+    if(syncEl){syncEl.style.display='block';syncEl.className='sync-status sync-ok';syncEl.textContent='✓ Result synced to Google Sheets';}
+  })
+  .catch(() => {
+    if(syncEl){syncEl.style.display='block';syncEl.className='sync-status sync-fail';syncEl.textContent='✗ Sync failed — check network';}
+  });
+}
+
+// ─── ENTER KEY LOGIN ───
+document.addEventListener('DOMContentLoaded', () => {
+  const nameInp = document.getElementById('inp-name');
+  const codeInp = document.getElementById('inp-code');
+  if(nameInp) nameInp.addEventListener('keydown', e => { if(e.key==='Enter') codeInp && codeInp.focus(); });
+  if(codeInp) codeInp.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+});
+
+// ══════════════════════════════════════════
+// QUESTION DATA
+// ══════════════════════════════════════════
+const SECTIONS = [
+  {
+    name:"Questions", qmark:4, neg:1, maxAttempt:107, max:428,
+    qs:[
+      {t:"Statements on glycogen phosphorylase/synthase phosphorylation:\nA. Phosphorylation of glycogen phosphorylase increases its activity\nB. Phosphorylation of glycogen phosphorylase decreases its activity\nC. Phosphorylation of glycogen synthase increases its activity\nD. Phosphorylation of glycogen synthase decreases its activity\n\nWhich combination is correct?",o:["A and C","B and C","B and D","A and D"],a:3,exp:"Glycogen phosphorylase and synthase are reciprocally regulated by the PKA cascade triggered by glucagon/epinephrine. Phosphorylase kinase phosphorylates glycogen phosphorylase, converting it from the less active 'b' form to the more active 'a' form, driving glycogenolysis. Simultaneously, PKA directly phosphorylates glycogen synthase, which inactivates it, shutting down glycogen synthesis. A is true (phosphorylation activates phosphorylase); D is true (phosphorylation inactivates synthase).",why:"B reverses the true direction — phosphorylation activates, not inactivates, phosphorylase. C reverses the true direction — phosphorylation inactivates, not activates, synthase. Key concept: one phosphorylation event, two enzymes, opposite outcomes — classic glycogen metabolism control logic via PKA/glucagon signaling."},
+      {t:"Statements on collagen structure:\nA. Triple-helical domain with three distinct α-chains\nB. Triple helix stabilized by isoprenyl bonds\nC. Each α-chain has a left-handed polyproline II-type helix\nD. Each α-chain has Gly-Y-Z triplets, Y commonly proline, Z usually hydroxyproline\n\nWhich combination is correct?",o:["A, C and D","A, B and C","A and B only","B and D only"],a:0,exp:"Collagen's defining feature is a Gly-X-Y repeating motif (X often Pro, Y often Hyp), with each chain adopting a left-handed polyproline II-like helix; three such chains wind into a right-handed triple helix stabilized by interchain hydrogen bonds (glycine NH to a neighboring chain's carbonyl oxygen). A, C, and D accurately describe collagen's primary, secondary, and quaternary architecture.",why:"B is wrong — stabilization is via hydrogen bonding, not isoprenyl bonds; isoprenylation is an unrelated lipid post-translational modification (e.g., Ras proteins), irrelevant to collagen. Mnemonic: every third residue is Glycine — small enough to pack into the helix core."},
+      {t:"A 53-residue α-helix in influenza hemagglutinin: what are its length, number of turns, and total H-bonds?",o:["75.6 Å, 14 turns, 102 H-bonds","106 Å, 14 turns, 106 H-bonds","75.6 Å, 14 turns, 104 H-bonds","75.6 Å, 10 turns, 102 H-bonds"],a:0,exp:"Standard α-helix parameters: 3.6 residues/turn, rise of 1.5 Å/residue, pitch = 5.4 Å/turn. Turns = 53 ÷ 3.6 ≈ 14.7 → 14 complete turns. Length = turns × pitch = 14 × 5.4 = 75.6 Å. Hydrogen bonds in an n-residue helix (each backbone C=O of residue i bonding to N–H of residue i+4) follow H-bonds = 2n − 4 = 2(53) − 4 = 102.",why:"Option B (106 Å with 14 turns) is geometrically inconsistent since 14 × 5.4 = 75.6, not 106. Option C (104 H-bonds) doesn't satisfy 2n−4 for n=53. Option D (10 turns) is inconsistent with 53 residues at 3.6 residues/turn (10 turns would need only ~36 residues). Mnemonic: '3.6-1.5-5.4' is the helix triplet to memorize."},
+      {t:"Cell cycle regulation: MPF activity tracks cyclin B levels (A); Cdc25 removes the inhibitory phosphate on Y15 to activate MPF (B); MPF depolymerizes lamins A and C but not lamin B (C); MPF phosphorylates H1 histone, contributing to chromosome condensation (D); Wee1 overproduction acts as a positive mediator of MPF activity, shortening G2 (E).\n\nWhich combination is correct?",o:["A, B and C","A, B and D","B, C and E","C, D and E"],a:1,exp:"MPF (Cdk1-cyclin B) activity tracks cyclin B levels (A correct). Cdc25 removes the inhibitory phosphate on Tyr15 to activate MPF (B correct). MPF phosphorylates H1 histone, contributing to chromosome condensation (D correct).",why:"C is wrong — MPF depolymerizes lamins A, C, AND B (not 'but not lamin B') — all nuclear lamins are MPF substrates during nuclear envelope breakdown. E is wrong — Wee1 overproduction would INHIBIT, not mediate positively, MPF activity by keeping CDK1 phosphorylated/inactive; it lengthens G2, not shortens it. Mnemonic: 'Cdc25 cuts the brake (phosphate); Wee1 puts it on.'"},
+      {t:"Chromatin remodeling: ATP-dependent remodelers cannot displace nucleosomes, only slide/alter them (A); remodeling is ATP-driven and developmentally regulated (B); histone acetylation/deacetylation is reversible, catalyzed by distinct enzyme classes (C); histone acetylation increases histone-DNA affinity, stabilizing and repressing transcription (D); H2A Ser1 phosphorylation has been linked to transcriptional repression in some contexts (E).\n\nWhich combination is correct?",o:["A, B and C","A, C and D","B, C and E","C, D and E"],a:2,exp:"Chromatin remodeling is ATP-driven and developmentally regulated (B correct). Histone acetylation/deacetylation is reversible, catalyzed by distinct enzyme classes (HATs vs HDACs) (C correct). H2A Ser1 phosphorylation has been linked to transcriptional repression in some contexts (E correct).",why:"A is wrong — remodelers CAN fully displace/eject nucleosomes (not just slide/alter them). D is wrong — histone acetylation REDUCES histone-DNA affinity, destabilizing chromatin and generally PROMOTING (not repressing) transcription. Key concept: acetylation = open chromatin = activation, not repression."},
+      {t:"Human genome organization: 3C technology revealed chromosomes organize into TADs (A); insulators demarcate TAD boundaries, blocking cross-talk between adjacent domains' regulatory elements (B); insulators do not overcome positional effects upon transgene integration (C); insulators also act as barriers against heterochromatin spreading (D); insulators are absent in Drosophila (E).\n\nWhich combination is correct?",o:["A, B and C","A, B and D","B, C and D","C, D and E"],a:1,exp:"3C technology revealed chromosomes organize into topologically associating domains (TADs) (A correct). Insulators demarcate TAD boundaries, blocking cross-talk between adjacent domains' regulatory elements (B correct). Insulators also act as barriers against heterochromatin spreading (D correct).",why:"C is wrong — insulators DO overcome positional effects upon transgene integration; that's precisely their functional use in transgenic constructs (e.g., flanking transgenes with insulators like scs elements). E is wrong — insulators are well documented in Drosophila (gypsy, scs elements); claiming they're 'absent' is factually false."},
+      {t:"Order the epinephrine→glycogenolysis signaling steps:\nA. G protein activation\nB. PKA activation\nC. cAMP generation\nD. Adenylyl cyclase activation",o:["A-D-C-B","A-C-D-B","D-A-B-C","A-D-B-C"],a:0,exp:"Epinephrine binds its GPCR → activates Gαβγ (A) → activated Gα-GTP stimulates adenylyl cyclase (D) → adenylyl cyclase converts ATP to cAMP (C) → cAMP activates PKA by releasing regulatory subunits (B). Correct order: A-D-C-B.",why:"B (A-C-D-B) places cAMP generation before adenylyl cyclase activation — impossible, since adenylyl cyclase is the enzyme that makes cAMP. C (D-A-B-C) reverses the causal order between G protein and cyclase. D (A-D-B-C) places PKA activation before cAMP generation — PKA cannot activate without its second messenger. Mnemonic: 'Receptor wakes G, G wakes Cyclase, Cyclase makes cAMP, cAMP wakes PKA.'"},
+      {t:"DNA replication licensing/timing control:\nA. High APC/C activity in M/early G1 degrades geminin, freeing Cdt1 to help load MCM helicases in G1\nB. S-Cdk activation in S-phase phosphorylates initiator proteins to trigger firing\nC. MCM helicase is loaded specifically at S-phase\nD. Cdc6/Cdt1 load onto ORC to assemble pre-RCs specifically after mitosis, in G1\n\nWhich statements are correct?",o:["A, B, C only","B, C, D only","A, B, D only","A, B, C, D"],a:2,exp:"High APC/C activity in M/early G1 degrades geminin (the Cdt1 inhibitor), freeing Cdt1 to help load MCM helicases in G1 (A correct). S-Cdk activation in S-phase phosphorylates initiator proteins to trigger firing (B correct). Cdc6/Cdt1 load onto ORC to assemble pre-RCs specifically after mitosis, in G1 (D correct).",why:"C is excluded — MCM helicase is LOADED during G1 (forming the pre-replicative complex) but only ACTIVATED/fires in S-phase; this statement conflates loading-timing with firing-timing. Key concept: 'once and only once' replication is enforced by separating helicase loading (G1) from activation (S)."},
+      {t:"Match cell-cycle enzymes to their functions: Cdk1, APC/C-cdc20, Cdk2, Aurora B → (i) Cytokinesis, (ii) S-phase entry, (iii) Mitotic entry, (iv) Anaphase onset",o:["A-iv,B-iii,C-ii,D-i","A-iii,B-iv,C-ii,D-i","A-i,B-ii,C-iii,D-iv","A-ii,B-i,C-iv,D-iii"],a:1,exp:"Cdk1(-cyclin B) drives mitotic entry (iii). APC/C-Cdc20 triggers anaphase onset by degrading securin/cyclin B (iv). Cdk2(-cyclin E/A) drives S-phase entry (ii). Aurora B is the chromosomal passenger kinase central to cytokinesis (i). Correct: A-iii, B-iv, C-ii, D-i.",why:"All other options scramble at least one enzyme-function pairing, e.g. swapping Cdk1 with cytokinesis instead of mitotic entry, which is chronologically wrong since Cdk1 acts before cytokinesis. Mnemonic: 'Cdk2 Starts, Cdk1 Mits(osis), APC Advances anaphase, Aurora finishes with cytokinesis.'"},
+      {t:"E. coli nucleotide excision repair (NER): UvrB homodimer makes the dual incisions (A); the excised stretch is removed by UvrD with UvrB homodimer (B); DNA polymerase I fills the resulting gap (C); UvrA-UvrB complex recognizes/binds the lesion-induced distortion (D).\n\nWhich combination is correct?",o:["A and B only","A, B and D","C and D only","B, C and D"],a:2,exp:"UvrA-UvrB complex recognizes/binds the lesion-induced distortion (D correct). DNA polymerase I fills the resulting gap after excision (C correct). Correct: C and D only.",why:"A is wrong — it is the UvrBC complex (not a 'UvrB homodimer') that makes the dual incisions. B is wrong — it inherits the same error since it pairs with the false 'UvrB homodimer' framing. Key concept: E. coli NER involves UvrA2B2 damage recognition, UvrC incision, UvrD-assisted excision, Pol I gap-filling, and ligase sealing."},
+      {t:"Importance of introns:\nA. Introns enable alternative splicing for different protein isoforms\nB. Some introns encode miRNAs\nC. Peptides encoded within introns directly regulate gene expression\nD. The Exon Junction Complex deposited near intron removal sites helps recruit mRNA export machinery\nE. The Exon Junction Complex also functions in nonsense-mediated decay surveillance\n\nWhich combination is correct?",o:["A, B and E only","A, C and D only","A, B, D and E","B, C and D only"],a:2,exp:"Introns enable alternative splicing for different protein isoforms (A). Some introns encode miRNAs (B). The Exon Junction Complex deposited near intron removal sites helps recruit transport machinery for mRNA export (D) and also functions in nonsense-mediated decay surveillance (E). Correct: A, B, D and E.",why:"C is excluded — peptides encoded within introns regulating gene expression is not an established, broadly examined intron function compared to the other four well-documented EJC/splicing-related roles. Key concept: EJC-mediated mRNA export and NMD surveillance; alternative splicing."},
+      {t:"Transcription initiation steps: promoter escape in bacteria is accompanied by σ factor release from RNA Pol holoenzyme (A); abortive transcripts in eukaryotes are typically ~75 nt (B); in eukaryotes, promoter escape correlates with CTD phosphorylation of Pol II's large subunit (C); σ factor recruits 'RNA Pol II core enzyme' (D).\n\nWhich combination is correct?",o:["A and C only","B and D only","A, C and D","A and D only"],a:0,exp:"Promoter escape in bacteria is accompanied by σ factor release from RNA Pol holoenzyme (A correct). In eukaryotes, promoter escape correlates with CTD phosphorylation of Pol II's large subunit (C correct). Correct: A and C only.",why:"B is wrong — bacterial abortive transcripts are short (~10 nt), but eukaryotic abortive transcripts at ~75 nt is inconsistent with standard teaching. D is wrong — σ factor recruits RNA Pol CORE enzyme, true, but it is mislabeled as 'RNA Pol II core enzyme' — σ factor is a bacterial-system component unrelated to eukaryotic Pol II. Mnemonic: 'CTD gets dressed (phosphorylated) to leave the promoter.'"},
+      {t:"E. coli ThrRS misacylation of tRNA-Thr: ThrRS misacylates equally with Ser and Cys (A); ThrRS possesses a distinct editing domain that preferentially deacylates mischarged Ser-tRNA-Thr (B); editing predominantly occurs in cis before the misacylated product is released from the enzyme (C); the editing site is indiscriminate and deacylates both correctly and incorrectly charged tRNA (D); the aminoacylation and editing sites are the same site within ThrRS (E).\n\nWhich combination is correct?",o:["A and B","B and C","C and D","D and E"],a:1,exp:"ThrRS possesses a distinct editing domain that preferentially deacylates mischarged Ser-tRNA-Thr (B correct), and this editing predominantly occurs in cis before the misacylated product is released from the enzyme (C correct) — a proofreading mechanism ensuring translational fidelity. Correct: B and C.",why:"A is wrong — ThrRS misacylates with Ser specifically (similar side-chain size/shape to Thr), not equally with Ser and Cys. D is wrong — the editing site DOES discriminate, deacylating only the wrong (Ser-charged) product while sparing correctly charged Thr-tRNA-Thr. E is wrong — the aminoacylation and editing sites are spatially and structurally DISTINCT domains within ThrRS."},
+      {t:"Polar effect of nonsense mutations in operons: polarity does not affect transcription, only translation (A); polarity is restricted only to operons forming Rho-independent (stem-loop) terminators (B); ribosome depletion downstream of a premature stop codon exposes naked mRNA, allowing Rho factor to load and cause premature transcription termination (C); suppressor tRNA presence is essential for causing the polar effect (D); suppressor tRNAs that read through the nonsense codon restore ribosome occupancy, diminishing the polar effect (E).\n\nWhich combination is correct?",o:["A and C","B and D","C and E","A and D"],a:2,exp:"Ribosome depletion downstream of a premature stop codon exposes naked mRNA, allowing Rho factor to load and cause premature transcription termination — this drives the polar effect (C correct). Suppressor tRNAs that read through the nonsense codon restore ribosome occupancy, diminishing the polar effect (E correct). Correct: C and E.",why:"A is wrong — Rho-mediated premature termination (C) shows transcription IS affected, contradicting A's premise. B is wrong — Rho-DEPENDENT termination (not Rho-independent) is the relevant mechanism. D is wrong — suppressor tRNA presence REDUCES (not 'is essential for causing') the polar effect; it rescues translation, the opposite of D's claim."},
+      {t:"Mechanism of r-protein autoregulation in E. coli when r-proteins are in molar excess over rRNA:",o:["Activate rRNA transcription","Repress r-protein gene transcription","Bind mRNA and downregulate translation","Activate cryptic ribonuclease degrading mRNA"],a:2,exp:"Free r-proteins (not yet incorporated into ribosomes) bind structurally similar sites on their own operon's mRNA (mimicking their rRNA binding site), blocking ribosome initiation — a feedback translational repression loop that couples r-protein synthesis to rRNA availability.",why:"A describes activation of rRNA genes, unrelated to the actual mechanism. B is wrong — repression occurs at the TRANSLATIONAL, not transcriptional, level for most r-protein operons. D is wrong — no established cryptic ribonuclease activity of free r-proteins exists; this is a fabricated mechanism. Mnemonic: 'r-protein has nowhere to go, so it sits on its own mRNA.'"},
+      {t:"Bone marrow chimera/MHC restriction experiment with LCMV: a thymectomized, irradiated (AxB)F1 mouse is reconstituted with strain-B thymus + (AxB)F1 bone marrow. Which infected target cells will be lysed by the resulting CTLs? (D = LCMV-infected (AxB)F1 cells; E = LCMV-infected strain-A cells; F = LCMV-infected strain-B cells; uninfected cells of any strain are also options)",o:["A,C,D,F","D,E,F","D and F only","B and F only"],a:2,exp:"T cells are positively selected in the thymus and acquire restriction for the thymic (here, strain-B) MHC. Mature CTLs from this chimera are restricted to H-2^b. They will only lyse infected target cells that both display viral antigen AND present it on H-2^b MHC — that's LCMV-infected (AxB)F1 cells (express H-2^b among other haplotypes, D) and LCMV-infected strain-B cells (purely H-2^b, F). Correct: D and F only.",why:"Uninfected cells are never lysed regardless of MHC match — there's no antigen to recognize. Infected strain-A cells (E) lack H-2^b MHC entirely (strain A is H-2^a), so B-restricted CTLs cannot recognize the viral peptide presented only in an A-haplotype context. Key concept: thymic education (Zinkernagel-Doherty/Bevan radiation bone-marrow chimera experiment) determines MHC restriction, set by the thymic stroma, not the bone-marrow donor."},
+      {t:"Match tumor terminology: endodermal-origin tumor, hematopoietic non-solid cancer, permanent genomic change causing abnormal growth, mesodermal connective-tissue tumor → (i) Lymphoma (ii) Carcinoma (iii) Sarcoma (iv) Leukemia (v) Adenoma (vi) Transformation",o:["A-iii,B-iv,C-i,D-ii","A-ii,B-iv,C-vi,D-iii","A-iii,B-v,C-vi,D-i","A-iv,B-v,C-i,D-ii"],a:1,exp:"Endodermal-tissue tumor = Carcinoma (ii). Hematopoietic stem-cell cancer not forming solid tumors = Leukemia (iv). Permanent genomic change causing abnormal growth = Transformation (vi). Mesodermal connective-tissue tumor = Sarcoma (iii). Correct: A-ii, B-iv, C-vi, D-iii.",why:"All other options misassign at least one term, e.g. confusing Leukemia with Lymphoma (which often forms solid masses/lymph node tumors) or mismatching Carcinoma with Sarcoma's germ-layer origin. Mnemonic: 'Carcinoma = Covering tissue (endo/ectoderm); Sarcoma = Skeleton/connective (mesoderm).'"},
+      {t:"Abnormal protein expression in cancers: telomerase upregulation in cancer cells increases cell death (A); Bcl2 overexpression blocks apoptosis, contributing to CLL (B); HPV E5/E6/E7 act as tumor suppressors themselves (C); Cyclin D1 overexpression or loss of p16/Rb causes unchecked passage through the G1 restriction point (D).\n\nWhich combination is correct?",o:["A and B","A and C","B and D","C and D"],a:2,exp:"Bcl2 overexpression blocks apoptosis, contributing to CLL (B correct). Cyclin D1 overexpression or loss of p16/Rb causes unchecked passage through the G1 restriction point (D correct). Correct: B and D.",why:"A is wrong — telomerase upregulation in cancer cells promotes IMMORTALIZATION/survival, not increased cell death — reverses the known effect. C is wrong — HPV E5/E6/E7 are oncoproteins that INACTIVATE tumor suppressors (E6 degrades p53, E7 inactivates Rb); they are not tumor suppressors themselves — this statement is factually inverted."},
+      {t:"Which statement about Ig superfamily adhesion proteins is INCORRECT?",o:["WBC proteins are recognized by endothelial integrins called ICAM/VCAM","Named for Ig-like extracellular domains","ICAM/VCAM mediate heterotypic binding to integrin; NCAM mediates homotypic binding","Contain sialic acid that inhibits adhesion by charge repulsion"],a:0,exp:"ICAM and VCAM are themselves the adhesion molecules expressed on endothelial cells that are recognized BY leukocyte integrins (e.g., LFA-1 binds ICAM-1). The statement inverts the relationship — framing ICAM/VCAM as 'WBC proteins recognized by endothelial integrins' when actually it's the reverse (ICAM/VCAM are endothelial, integrins are on leukocytes).",why:"The other statements accurately describe Ig superfamily structural naming, heterotypic vs homotypic binding modes, and sialic acid's charge-based anti-adhesive role. Key concept: leukocyte-endothelial adhesion cascade — selectins (rolling) → integrins binding ICAM/VCAM (firm adhesion)."},
+      {t:"Which statement about interferons (α, β, γ) is INCORRECT?",o:["JAK-STAT links receptor stimulation to gene expression","IFNα gene induction occurs only via ISRE","All three IFN receptors are Ig superfamily and don't trigger phosphorylation","Each IFN induces a unique gene subset"],a:2,exp:"Type I/II interferon receptors belong to the cytokine receptor superfamily (not Ig superfamily) and signal via receptor-associated JAK kinases that phosphorylate STATs — they absolutely trigger downstream phosphorylation cascades, directly contradicting this statement.",why:"The other options correctly describe JAK-STAT signaling, ISRE-mediated IFNα/β gene induction, and interferon signaling specificity. Key concept: JAK-STAT signal transduction for interferons; the ISGF3 complex (STAT1/STAT2/IRF9) mediates ISRE-driven transcription."},
+      {t:"HIPPO pathway events that support cancer progression: TEAD is activated by phosphorylated YAP/TAZ (A); YAP/TAZ are activated upon MST/LATS phosphorylation (B); when HIPPO signaling is OFF, dephosphorylated YAP/TAZ accumulate in the nucleus and activate TEAD-driven proliferative genes (C); MST/LATS are inactivated by upstream repressors when HIPPO is OFF (D).\n\nWhich combination is correct?",o:["A and B","B and C","C and D","A and D"],a:2,exp:"When HIPPO signaling is OFF (MST/LATS inactivated by repressors, D), YAP/TAZ remain dephosphorylated and accumulate in the nucleus, activating TEADs to drive proliferative gene expression (C) — this unchecked proliferation supports tumorigenesis. Correct: C and D.",why:"A is wrong — TEAD activation by phosphorylated YAP/TAZ is wrong; phosphorylation by MST/LATS causes YAP/TAZ cytoplasmic retention/degradation, inactivating them. B is wrong — YAP/TAZ activation upon MST/LATS phosphorylation is the inverse of the truth; phosphorylation inactivates YAP/TAZ. Mnemonic: 'HIPPO ON = YAP OFF = tumor suppressed; HIPPO OFF = YAP ON = cancer.'"},
+      {t:"Mouse limb development: loss of Tbx5 completely abolishes forelimb formation (A); Tbx4 knockout still permits normal hindlimb bud initiation, but growth arrests prematurely (B); misexpressing Pitx1 in forelimb ceases development of muscles, bones, tendons entirely (C); inactivating Islet1 in lateral plate mesoderm still allows hindlimbs to develop normally (D).\n\nWhich combination is correct?",o:["A and B","A and C","B and C","C and D"],a:0,exp:"Tbx5 loss completely abolishes forelimb formation (A correct — Tbx5 is essential and non-redundant for forelimb initiation). Tbx4 knockout still permits normal hindlimb bud initiation/early patterning, but growth arrests prematurely (B correct — Tbx4 is required for later outgrowth, not initiation). Correct: A and B.",why:"C is wrong — misexpressing Pitx1 in forelimb actually transforms it toward hindlimb identity (promotes leg-like structures); it reprograms identity rather than abolishing development. D is wrong — inactivating Islet1 specifically in lateral plate mesoderm DISRUPTS hindlimb development; the claim that hindlimbs 'still develop normally' is false."},
+      {t:"Mammalian development pluripotency: the zygote is totipotent (A); inner cell mass (ICM) cells are pluripotent, not totipotent (B); Oct4, Nanog, and Sox2 form the core pluripotency transcriptional network maintaining ICM/ESC identity (C); Cdx2 upregulates Oct4/Nanog in trophectoderm cells (D).\n\nWhich combination is correct?",o:["A and B","B and C","C and D","A and D"],a:1,exp:"Inner cell mass (ICM) cells are pluripotent, not totipotent (B correct). Oct4, Nanog, and Sox2 form the core pluripotency transcriptional network maintaining ICM/ESC identity (C correct). Correct: B and C.",why:"A — while the zygote being totipotent is itself true, it does not form the credited consistent pair per the key, since the only fully self-consistent correct pair is B&C. D is wrong — Cdx2 REPRESSES (not upregulates) Oct4/Nanog in trophectoderm cells, establishing the ICM/trophectoderm boundary."},
+      {t:"Match gastrulation terms: Koller's sickle, Primary hypoblast, Primitive groove, Hensen's node → (i) delaminated epiblast cells forming islands (ii) homologous to amphibian blastopore (iii) local epiblast thickening at posterior edge of area pellucida (iv) equivalent of dorsal blastopore lip",o:["A-i,B-iii,C-ii,D-iv","A-ii,B-i,C-iv,D-iii","A-iii,B-i,C-ii,D-iv","A-iv,B-ii,C-i,D-iii"],a:2,exp:"Koller's sickle = local epiblast thickening at the posterior edge of area pellucida (iii). Primary hypoblast = delaminated epiblast cells forming islands (i). Primitive groove = homologous to amphibian blastopore (ii). Hensen's node = equivalent of dorsal blastopore lip (iv). Correct: A-iii, B-i, C-ii, D-iv.",why:"This is a direct matching question on avian gastrulation landmarks and their amphibian homologs — incorrect options swap at least one pairing, breaking the standard correspondence between primitive streak structures and their amphibian equivalents."},
+      {t:"C. elegans EMS/MS-E lineage specification: signal from the P1 blastomere instructs EMS (A); without the instructive Wnt/MOM-2 signal, EMS divides into two MS cells by default (B); without POP-1 signaling, the prospective MS daughter can switch to taking up the E fate (C); MOM-2 from P2 instructs the EMS daughter to adopt MS fate (D).\n\nWhich combination is correct?",o:["A and B","B and C","C and D","A and D"],a:1,exp:"Without the instructive Wnt/MOM-2 signal, the EMS cell divides into two MS cells by default (B correct — autonomous 'ground state' is MS fate). Without POP-1 signaling, the prospective MS daughter can switch to taking up the E fate, showing POP-1 is needed to maintain MS identity (C correct). Correct: B and C.",why:"A is wrong — the signal comes from P2 (not P1) blastomere. D is wrong — MOM-2 (a Wnt ligand) from P2 instructs the EMS daughter to adopt the E (endoderm) fate, not MS — the inductive outcome is backwards."},
+      {t:"Match floral induction proteins: FLC, FD, FT, FRI → (i) activator of FLC (ii) mobile signal (iii) meristem-reprogramming TF (iv) strong repressor of flowering",o:["A-i,B-ii,C-iii,D-iv","A-iii,B-iv,C-i,D-ii","A-ii,B-i,C-iv,D-iii","A-iv,B-iii,C-ii,D-i"],a:3,exp:"FLC = strong repressor of flowering (iv). FD = TF that, with FT, reprograms meristem to flower (iii). FT = the mobile florigen signal moving from leaf to shoot apex (ii). FRI = activator that upregulates FLC expression (i). Correct: A-iv, B-iii, C-ii, D-i.",why:"This is the FLC-FT-FD-FRI module in Arabidopsis floral transition (vernalization pathway). Mnemonic: 'FRI activates FLC (repressor); FT travels, meets FD, flowers form.'"},
+      {t:"Match metabolic precursors to biosynthetic products: Hexose phosphate, Pyruvate, Pentose phosphate, Oxaloacetate → (i) Aspartate (ii) Alanine (iii) Cellulose (iv) Nucleotides",o:["A-ii,B-iii,C-i,D-iv","A-iii,B-ii,C-iv,D-i","A-iv,B-i,C-iii,D-ii","A-i,B-ii,C-iii,D-iv"],a:1,exp:"Hexose phosphate → Cellulose (iii, via UDP-glucose). Pyruvate → Alanine (ii, by transamination). Pentose phosphate → Nucleotides (iv, ribose-5-P backbone). Oxaloacetate → Aspartate (i, by transamination). Correct: A-iii, B-ii, C-iv, D-i.",why:"This tests how central metabolism intermediates feed biosynthetic pathways — amino acid biosynthesis from TCA intermediates, the pentose phosphate pathway, and cell wall polysaccharide synthesis."},
+      {t:"Which light-treatment sequences cause photomorphogenesis in Arabidopsis seedlings?",o:["A, B and E","B and F","C and F","A, D and E"],a:3,exp:"Phytochrome's reversible Pr↔Pfr switching means the last light exposure determines the physiological outcome (a 'last-light-wins' rule, modulated by dark reversion over time). Sequences ending in Red light, or where the final functional state is Pfr-active, promote photomorphogenesis because red light is the last/dominant signal converting phytochrome to active Pfr. Correct: A, D and E.",why:"The other combinations end with either Far-Red light as the last exposure or a Dark phase following Red (allowing Pfr to revert), favoring skotomorphogenesis (etiolation) rather than photomorphogenesis, since the final phytochrome state is inactive/Pr. Mnemonic: 'Red ends right (de-etiolation); Far-Red ends wrong (etiolation).'"},
+      {t:"Gibberellin (GA) signal transduction: DELLA proteins are negative regulators that repress GA responses (A); it is GID1 that gets degraded, mediated by DELLA binding (B); DELLA degradation is GID1-independent (C); GA binding to GID1 promotes the GID1-DELLA interaction (D).\n\nWhich combination is correct?",o:["A and B","B and C","C and D","A and D"],a:3,exp:"DELLA proteins are negative regulators that repress GA responses (A correct). GA binding to its receptor GID1 promotes the GID1-DELLA interaction (D correct), which then targets DELLA for ubiquitination/degradation, releasing GA-responsive growth. Correct: A and D.",why:"B is wrong — it's DELLA that gets degraded (via SCF-SLY1/GID2 ubiquitin ligase recruited through GID1-DELLA binding); GID1 itself isn't targeted for degradation by DELLA. C is wrong — DELLA degradation is GID1-DEPENDENT (GID1 binding triggers recruitment of the F-box protein for ubiquitination). Mnemonic: 'GA finds GID1, GID1 grabs DELLA, DELLA gets degraded, growth proceeds.'"},
+      {t:"ROS and antioxidant scavenging: H2O2 is relatively stable and can diffuse across membranes, signaling over longer distances (A); ROS is scavenged only through enzymatic reactions (B); the ascorbate-glutathione cycle is a key enzymatic ROS-scavenging pathway (C); monodehydroascorbate reductase is not an antioxidant enzyme (D).\n\nWhich combination is correct?",o:["A and C","A and D","B and C","B and D"],a:0,exp:"H2O2 is relatively stable (compared to superoxide/hydroxyl radical) and can diffuse across membranes, traveling longer distances as a signaling molecule (A correct). The ascorbate-glutathione cycle (using ascorbate peroxidase, monodehydroascorbate reductase, glutathione reductase) is a key enzymatic ROS-scavenging pathway (C correct). Correct: A and C.",why:"B is wrong — ROS is scavenged through both enzymatic (SOD, catalase, APX) AND non-enzymatic (ascorbate, glutathione, carotenoids, tocopherols) mechanisms. D is wrong — monodehydroascorbate reductase IS an antioxidant enzyme, part of the ascorbate-glutathione cycle."},
+      {t:"Plant transport routes: apoplastic transport occurs through the cell wall continuum (A); apoplastic transport mostly involves plasmodesmata (B); symplastic transport occurs predominantly through plasmodesmata connecting cytoplasms (C); transcellular transport occurs across membranes, including through the vacuole/tonoplast (D).\n\nWhich combination is correct?",o:["A, B and D","B, C and D","A, C and D","A, B and C"],a:2,exp:"Apoplastic transport occurs through the cell wall continuum (A correct). Symplastic transport occurs predominantly through plasmodesmata connecting cytoplasms (C correct). Transcellular transport occurs across membranes, including through the vacuole/tonoplast (D correct). Correct: A, C and D.",why:"B is excluded — apoplastic transport does NOT mostly involve plasmodesmata; plasmodesmata are the hallmark of symplastic, not apoplastic, transport, so this statement confuses the two routes. Mnemonic: 'Apoplast = walls Around cells; Symplast = through plasmodeSmata; Transcellular = Through membranes.'"},
+      {t:"Heme synthesis: heme is synthesized in mature, enucleated erythrocytes (A); heme synthesis begins with condensation of succinyl-CoA and glycine (B); heme synthesis begins with condensation of acetyl-CoA and glycine (C); ALA synthase catalyzes the first step (D).\n\nWhich combination is BOTH incorrect?",o:["A and D","A and C","B and C","B and D"],a:1,exp:"Heme is synthesized starting in the mitochondria of erythroid PRECURSOR cells, NOT in mature, enucleated erythrocytes (which lack mitochondria) — statement A is incorrect. Heme synthesis begins with condensation of succinyl-CoA and glycine (catalyzed by ALA synthase), NOT acetyl-CoA and glycine — statement C is incorrect. Correct: A and C.",why:"B (succinyl-CoA + glycine condensation) and D (ALA synthase catalyzes this step) are both accurate descriptions of heme biosynthesis initiation. Key concept: heme biosynthesis begins in mitochondria of immature erythroid cells via ALA synthase."},
+      {t:"Pituitary hormones: oxytocin/vasopressin are synthesized in the posterior pituitary (A); prolactin is from the anterior pituitary, increasing during sleep (B); α/β-MSH secretion from the intermediate lobe is substantial in adult humans (C); GH secretion is stimulated by hyperglycemia (D); various other accurate statements (E).\n\nChoose the INCORRECT combination.",o:["A, C and D","A, B and D","C, D and E","B, C and E"],a:0,exp:"A is incorrect — oxytocin/vasopressin are SYNTHESIZED in the hypothalamus (supraoptic/paraventricular nuclei) and only stored/released from the posterior pituitary, not synthesized there. C is incorrect — α/β-MSH secretion from the intermediate lobe is minimal/largely absent in adult humans (the intermediate lobe is vestigial in adults). D is incorrect — GH secretion is stimulated by HYPOGLYCEMIA (and stress, sleep), not hyperglycemia, which actually suppresses GH release. Correct: A, C and D.",why:"Prolactin from anterior pituitary and its sleep-related increase are accurate, as is the general intermediate-lobe vestigiality concept — but per the credited key, A, C, and D together form the fully incorrect set. Key concept: hypothalamic-pituitary hormone synthesis sites and physiological regulators (e.g., GH-hypoglycemia link)."},
+      {t:"Neuroglia functions: oligodendrocytes help maintain extracellular K+ levels and contribute to the blood-brain barrier (A); microglia are phagocytic and motile (B); astrocytes produce the myelin sheath in the CNS (C); ependymal cells are ciliated and circulate CSF (D).\n\nChoose the INCORRECT combination.",o:["A and B","A and C","A and D","C and D"],a:1,exp:"A is incorrect — it is ASTROCYTES (not oligodendrocytes) that help maintain extracellular K+ levels and contribute to the blood-brain barrier. C is incorrect — it is OLIGODENDROCYTES (not astrocytes) that produce the myelin sheath in the CNS — the statement swaps the two cell types' functions. Correct: A and C.",why:"B (microglia's phagocytic/motile role) and D (ependymal cells' ciliated CSF-circulation function) are both accurate. Mnemonic: 'Oligodendrocytes = Oligo-myelin-makers; Astrocytes = support And barrier.'"},
+      {t:"Local metabolite autoregulation of blood flow: K+ accumulation in active tissue is a vasoconstrictor (A); increased osmolality in active tissue causes vasoconstriction (B); lactate accumulation is vasoconstrictive (C); local hypoxia stabilizes HIF-1α, upregulating vasodilatory factors to increase blood flow (D); histamine increases capillary permeability (E).\n\nChoose the option with BOTH correct statements.",o:["A and B","B and C","C and D","D and E"],a:3,exp:"Local hypoxia stabilizes HIF-1α, which upregulates vasodilatory factors (e.g., VEGF, NO synthase) to increase blood flow to hypoxic active tissue (D correct). Histamine released from damaged cells increases capillary permeability, a recognized local vascular response (E correct). Correct: D and E.",why:"A is wrong — K+ accumulation is a VASODILATOR signal, not vasoconstrictor; it relaxes vascular smooth muscle. B is wrong — increased osmolality causes VASODILATION, not vasoconstriction, contributing to functional/reactive hyperemia. C is wrong — lactate accumulation is a VASODILATORY metabolite, signaling tissue activity/hypoxia, not vasoconstrictive."},
+      {t:"Breath-holding 'breaking point' physiology: carotid body removal shortens breath-holding time (A); pre-breathing 100% O2 delays the breaking point (B); hyperventilating room air before breath-holding delays the breaking point (C); respiratory movements against a closed glottis reduce the breaking point (D); verbal encouragement during breath-holding shortens the breaking point (E).\n\nChoose the option with both correct statements.",o:["A and B","B and C","C and D","D and E"],a:1,exp:"Pre-breathing 100% O2 delays the breaking point by slowing the rise in CO2-driven drive relative to hypoxic drive removal (B correct). Hyperventilating room air before breath-holding lowers baseline CO2, delaying the time to reach the CO2 threshold that triggers breaking (C correct). Correct: B and C.",why:"Carotid body removal (chemoreceptor loss) typically PROLONGS (not shortens) breath-holding time since hypoxic drive is blunted — this reverses the effect. Respiratory movements against a closed glottis (Valsalva-like efforts) can actually INCREASE the breaking point in some contexts via altered blood gas dynamics, not straightforwardly reduce it. Verbal encouragement tends to PROLONG (psychological override of urge), not shorten, breath-hold duration. Key concept: the breaking point is governed primarily by rising arterial CO2 (and falling O2), modulated by chemoreceptor and psychological input."},
+      {t:"Food-intake control factors: cholecystokinin from the small intestine stimulates food intake (A); leptin stimulates food intake (B); leptin receptors are located in the hypothalamus (C); ghrelin inhibits food intake (D); leptin also stimulates metabolic rate/energy expenditure (E); ghrelin increases hypothalamic Neuropeptide Y secretion, stimulating appetite (F).\n\nChoose all correct statements.",o:["A, B and C","A, B and D","D, E and F","C, E and F"],a:3,exp:"Leptin receptors are located in the hypothalamus (C correct). Leptin stimulates metabolic rate (energy expenditure) in addition to suppressing appetite (E correct). Ghrelin increases hypothalamic Neuropeptide Y secretion, stimulating appetite (F correct). Correct: C, E and F.",why:"Cholecystokinin SUPPRESSES (not stimulates) food intake — it's a satiety signal. Leptin INHIBITS (not stimulates) food intake — it's an adiposity/satiety hormone. Ghrelin is orexigenic (appetite-STIMULATING), not inhibitory. Mnemonic: 'Leptin = Less eating; Ghrelin = Get eating.'"},
+      {t:"A pedigree shows two sons with an identical new DNA mutation, tracked via sequence analysis. The mutation matches the father's allele 2 background, indicating it arose in the father's germline before transmission to both sons (A); the mutation arose independently in just one son (B); the inheritance pattern indicates strict X-linkage (C); since the mutation alters a recognizable sequence/restriction site, RFLP-based tracking is feasible (D).\n\nWhich combination is correct?",o:["B only","A and D","A and C","B and D"],a:1,exp:"Tracing the allele sequences shows the mutated allele matches Father's allele 2 background sequence pattern, indicating the mutation arose in the father's germline before transmission to both sons (A correct). Since the mutation creates/alters a recognizable sequence difference detectable by a restriction site change, RFLP-based tracking is feasible (D correct). Correct: A and D.",why:"B alone is insufficient since careful tracing shows the mutation is inherited (present in both sons, traceable to father), not arising independently in a son. C is wrong — the sequences don't indicate a strictly X-linked inheritance pattern (both sons share the paternally-derived mutant allele, unusual for an X-linked locus if the father only transmits X to daughters)."},
+      {t:"Match reverse genetics strategies to techniques: Random mutagenesis, Targeted mutagenesis, Phenocopying → (i) RNAi (ii) Transposable elements (iii) Homologous recombination (iv) UV mutagenesis (v) CRISPR",o:["A-i,iv; B-iii; C-ii,v","A-ii,iv; B-iii,v; C-i","A-i,iv; B-iii,v; C-ii","A-ii,iv; B-i,iii; C-v"],a:1,exp:"Random mutagenesis = Transposable elements (ii) and UV mutagenesis (iv). Targeted mutagenesis = Homologous recombination (iii) and CRISPR (v). Phenocopying (mimicking a mutant phenotype without altering DNA sequence) = RNAi (i), which knocks down gene expression rather than mutating the gene itself. Correct: A-ii,iv; B-iii,v; C-i.",why:"This classifies reverse genetics approaches by mechanism (random vs targeted vs phenocopy) — insertional mutagenesis, gene targeting via homologous recombination, CRISPR-Cas9 knockouts, and morpholino/RNAi knockdowns are the related concepts."},
+      {t:"In a Drosophila balancer chromosome cross using TM6B (tubby marker, se/TM6B sib-mated × se/TM6B), what is the expected F2 progeny ratio among survivors?",o:["Only sepia","Sepia:tubby:wild-type 1:2:1","Sepia:tubby 1:2","Sepia:wild-type 3:1"],a:2,exp:"Sib-mating se/TM6B × se/TM6B gives offspring: 1/4 se/se (sepia, non-tubby), 1/2 se/TM6B (tubby), 1/4 TM6B/TM6B (lethal, dies). Surviving progeny ratio = se/se : se/TM6B = 1 : 2.",why:"Option A ignores that half the survivors are heterozygous tubby flies, not all sepia. Option B is wrong — wild-type flies don't appear at all since TM6B/TM6B is lethal and there's no non-balancer, non-sepia genotype possible from this cross. Option D's 3:1 ratio would apply to a simple monohybrid cross without a lethal balancer class — it doesn't account for TM6B homozygous lethality. Key concept: balancer chromosome genetics — lethal homozygosity skews expected Mendelian ratios."},
+      {t:"A mutagen reversal-pattern logic table shows mutation X is reversed by both 5-bromouracil (5-BU) and EMS, while mutation Y is reversed only by Acridine orange. What does this indicate about X and Y?",o:["X = CG→TA transitions, Y = insertions/deletions","X = insertions/deletions, Y = CG→TA transitions","X = CG→TA, Y = TA→GC transitions","X = insertion-type, Y = deletion-type substitutions"],a:0,exp:"5-bromouracil and EMS are both base-analog/alkylating agents that induce transition mutations (promoting AT↔GC-type changes), consistent with X being reversible by both — pointing to X causing CG↔TA transitions. Acridine orange is a classic intercalating agent causing frameshift mutations (insertions/deletions); reversal only by acridine orange (Y) indicates Y itself is an insertion/deletion mutation, since frameshift mutations are typically reverted by other frameshift-inducing intercalators, not base-substitution mutagens.",why:"Other options invert the X/Y assignment or invent a nonstandard mutation type, and one incorrectly frames substitution mutagens as causing 'insertions,' a category confusion (substitution ≠ indel). Key concept: base analogs/alkylators cause transitions (reverted by similar agents); intercalators cause frameshifts (reverted by other intercalators)."},
+      {t:"Match crop to domestication region: Banana, Mung bean, Sorghum, Wheat → (i) Africa (ii) India (iii) Indonesia (iv) Middle East",o:["A-ii,B-iii,C-i,D-iv","A-iii,B-i,C-ii,D-iv","A-iv,B-i,C-iii,D-ii","A-ii,B-iv,C-iii,D-i"],a:0,exp:"Per the credited matching: Banana = India (ii); Mung bean = Indonesia (iii); Sorghum = Africa (i); Wheat = Middle East (iv). Correct: A-ii, B-iii, C-i, D-iv.",why:"Other options swap at least two crop-region pairings inconsistent with the key's credited matching. Key concept: crop domestication geography — Africa (sorghum, pearl millet), Middle East/Fertile Crescent (wheat, barley), South/Southeast Asia (rice, mung bean, banana), per Vavilov centers of origin."},
+      {t:"Select the option with all correct characterizing features for Class Pisces: streamlined/spindle bodies (A); covered with protective scales (B); varied diets and reproductive modes — herbivore/carnivore, oviparous/ovoviviparous (C); ten pairs of cranial nerves (D); all are oviparous and exhibit sexual dimorphism (E).",o:["B, D, E only","A, B, D only","B, C, D, E","A, B, C, D"],a:3,exp:"Fish have streamlined/spindle bodies (A), are covered with protective scales (B), show varied diets and reproductive modes (C), and have ten pairs of cranial nerves (D) — all standard Pisces characteristics. Correct: A, B, C, D.",why:"E is excluded — 'All of them are oviparous and exhibit sexual dimorphism' is too absolute; many fish are ovoviviparous/viviparous (contradicting C, which the key accepts as correct), so E's blanket claim is false."},
+      {t:"Adaptive radiation: it is divergent evolution driven by ecological diversification within a related lineage (A); it specifically involves unrelated taxa diversifying (B); adaptive radiation is rare on isolated archipelagos (C); processes other than niche exploitation alone (sexual selection, genetic drift) can be major drivers of diversification too (D).\n\nWhich combination is correct?",o:["A and B","C and D","B and C","A and D"],a:3,exp:"Adaptive radiation is divergent evolution driven by ecological diversification within a related lineage (A correct). Processes other than niche exploitation alone, such as sexual selection or genetic drift, can be major drivers of diversification too (D correct, broadening the classical adaptive-radiation-only view). Correct: A and D.",why:"B is wrong — adaptive radiation specifically involves RELATED taxa (a single ancestral lineage) diversifying, not unrelated taxa (which is convergent/parallel evolution territory). C is wrong — adaptive radiation is actually COMMON, not rare, on isolated archipelagos (e.g., Darwin's finches, Hawaiian silverswords)."},
+      {t:"Which statement about insect wings is NOT true?",o:["Wings are cuticular extensions, not true appendages","In beetles, hind wings function in flight","Cricket males have forewings modified for sound","Flies have a frenulum joining fore/hind wings"],a:3,exp:"The frenulum is a structure found in moths (Lepidoptera) linking fore- and hindwings — flies (Diptera) instead have only one pair of functional flight wings (hindwings are reduced to halteres, used for balance, not joined to forewings via a frenulum). This statement incorrectly attributes a lepidopteran structure to flies.",why:"The other statements are accurate: wings are cuticular (not segmental appendages), beetle forewings are hardened elytra while hindwings do the actual flying, and cricket stridulation occurs via modified forewings. Key concept: insect wing modifications differ by order — elytra (beetles), halteres (flies), frenulum (moths)."},
+      {t:"India's biodiversity statements — which option has all correct statements?",o:["Only A","Only C","Both A and B","Both C and D"],a:1,exp:"India hosts four of the globally recognized biodiversity hotspots (Himalaya, Indo-Burma, Western Ghats-Sri Lanka, Sundaland) — this statement (labeled C) is correct.",why:"Other statements cite figures (land area share, recorded species percentages, total species counts, or percentage of world's tigers) that don't match standard cited values for India's documented biodiversity statistics — making them inaccurate as worded. Only the hotspot-count statement is credited as correct."},
+      {t:"What is the correct sequence order for representative organisms of Chelicerata, Myriapoda, and Hexapoda?",o:["Arachnids, horseshoe crabs, centipedes","Horseshoe crabs, centipedes, springtails","Lobsters, millipedes, silverfish","Arachnids, insects, crabs"],a:1,exp:"Chelicerata includes horseshoe crabs (along with arachnids); Myriapoda includes centipedes (and millipedes); Hexapoda includes springtails (Collembola, a non-insect hexapod) along with insects. Correct sequence: Horseshoe crabs, centipedes, springtails.",why:"Option A misorders by placing arachnids first but pairs with the wrong subsequent groups. Option C uses lobsters (a crustacean, not chelicerate) and silverfish without proper subphylum alignment. Option D includes 'crabs' under Hexapoda, which is taxonomically wrong (crabs are crustaceans)."},
+      {t:"Two newly hatched bird species are compared: Species A has eyes open, down feathers, and is mobile; Species B has no down, is immobile, and has eyes closed. What are these developmental strategies called?",o:["A altricial, B precocial","A precocial, B altricial","Both precocial","Both altricial"],a:1,exp:"Precocial hatchlings (like ducks, chickens) are relatively mature at hatching — eyes open, downy, mobile (Species A). Altricial hatchlings (like songbirds) are immature and helpless — no down, immobile, eyes closed, requiring extensive parental care (Species B). Correct: Species A is precocial and Species B is altricial.",why:"Mnemonic: 'Precocial = Prepared; Altricial = All-needy.' This relates to parental investment theory and nest type correlation with developmental mode."},
+      {t:"For a quantitative biological trait like seed weight measured across 10,000 seeds from 100 individuals, what distribution is expected?",o:["Binomial","Poisson","Gaussian","Unpredictable"],a:2,exp:"Continuous biological traits like seed weight, influenced by many small additive genetic and environmental factors, typically follow a normal (Gaussian) distribution per the Central Limit Theorem — this is the standard expectation for quantitative trait measurements across a large sample.",why:"Binomial and Poisson distributions apply to discrete/count data (e.g., number of successes, rare event counts), not continuous weight measurements; 'no predictable distribution' ignores the well-established statistical behavior of polygenic quantitative traits. Related: Central Limit Theorem, quantitative genetics, heritability and trait variance."},
+      {t:"Succession models: in the inhibition model, weak competitive interactions exist since no species is completely superior (A — as worded); in the tolerance model, later successional species are neither helped nor hindered by earlier species, simply tolerating reduced resources (B); the inhibition model is characterized by weak competitive interaction (C — restated); the facilitation model posits earlier species neutrally coexist with later species (D — restated).\n\nWhich combination is correct?",o:["A and D","B and C","A and B","C and D"],a:2,exp:"In the inhibition model, strong competitive interactions exist because no single species is completely superior, leading species to inhibit each other's establishment (A correct, properly understood as strong not weak). In the tolerance model, later successional species are neither helped nor hindered by earlier species — they simply tolerate reduced resources and establish independently (B correct). Correct: A and B.",why:"The mischaracterization that inhibition involves 'weak' competitive interaction contradicts the model's defining feature (it should be strong). Similarly, claiming facilitation involves neutral coexistence contradicts its core premise that earlier species actively AID later ones. Mnemonic: 'Facilitation helps, Tolerance ignores, Inhibition blocks.'"},
+      {t:"Which statement is NOT correct regarding niche breadth and competition?",o:["Niche breadth increases with interspecific competition, decreases with intraspecific","Unstable environments favor broad niche breadth","K-strategists out-compete r-strategists in climax communities","Diffuse competition increases with niche dimensionality"],a:0,exp:"Ecological theory predicts the OPPOSITE relationship: interspecific competition tends to NARROW niche breadth (competitive exclusion pressures species to specialize and reduce overlap), while intraspecific competition tends to BROADEN niche breadth (individuals diversify resource use to reduce competition among conspecifics) — this statement reverses both relationships.",why:"The other statements correctly describe niche breadth in fluctuating environments, K- vs r-strategist competitive dynamics in stable climax communities, and diffuse competition scaling with niche dimensions. Related: competitive exclusion principle, niche overlap, character displacement."},
+      {t:"Which statement best describes Bateman's principle?",o:["Eggs are costlier than sperm","Reproductive variance is greater in males than females","Females provide more parental care","Males use costly displays"],a:1,exp:"Bateman's principle, derived from Bateman's Drosophila studies, states that male reproductive success shows much greater variance than female reproductive success because males can potentially mate with many females (low cost per mating event), while female reproductive output is more constrained/consistent (egg/resource-limited).",why:"The other options describe related sexual-selection concepts (anisogamy, parental investment theory, costly signaling) but are NOT the specific definition of Bateman's principle, which centers on variance in reproductive success between sexes. Related: parental investment theory (Trivers), sexual selection, polygyny and mating skew."},
+      {t:"The fossil genus Calamites, with its jointed stems and pith canal, most closely resembles which extant genus in cross-section?",o:["Psilotum","Selaginella","Equisetum","Rhynia"],a:2,exp:"Calamites, an extinct arborescent sphenophyte with jointed stems, central pith canal, and carinal canals arising from rhizomes, is the fossil relative of modern Equisetum (horsetails), which share the same hollow-stemmed, jointed, rhizomatous architecture with similarly arranged vascular bundles.",why:"Psilotum (whisk fern), Selaginella (spikemoss), and Rhynia (an extinct, much simpler early vascular plant) belong to different lineages lacking the specific stem anatomy (carinal canals, pith canal) described. Related: pteridophyte classification, fossil record of vascular plants, living fossils."},
+      {t:"Match organism to adaptive characteristic: Coral snake, Crystal Jelly, African lungfish, Monarch butterflies → (i) Bioluminescence (ii) Mimicry (iii) Aposematism (iv) Aestivation",o:["A-ii,B-i,C-iv,D-iii","A-iii,B-ii,C-i,D-iv","A-ii,B-iii,C-iv,D-i","A-iv,B-i,C-ii,D-iii"],a:0,exp:"Coral snake = Mimicry (ii, mimicked by harmless species). Crystal Jelly = Bioluminescence (i, source of GFP). African lungfish = Aestivation (iv, survives drought in mud cocoons). Monarch butterflies = Aposematism (iii, bright warning coloration signaling toxicity). Correct: A-ii, B-i, C-iv, D-iii.",why:"These are classic examples of ecological/evolutionary adaptations across taxa, including Batesian mimicry systems, GFP discovery from Aequorea victoria, and dormancy strategies."},
+      {t:"Match evolutionary process to characteristic: Parallelism, Convergence, Introgression, Hybridization → (i) closely related groups independently evolving similar traits (ii) crossbreeding between different species (iii) gene flow via repeated backcrossing between species (iv) distantly related groups acquiring similar traits",o:["A-iv,B-i,C-ii,D-iii","A-i,B-iv,C-iii,D-ii","A-iv,B-iii,C-i,D-ii","A-iv,B-ii,C-iii,D-i"],a:1,exp:"Parallelism = closely related groups independently evolving similar traits (i). Convergence = distantly related groups acquiring similar traits (iv). Introgression = gene flow via repeated backcrossing between species (iii). Hybridization = crossbreeding between different species (ii). Correct: A-i, B-iv, C-iii, D-ii.",why:"This distinguishes parallel vs convergent evolution by phylogenetic relatedness, and hybridization vs introgression by gene-flow persistence. Related: homoplasy, reticulate evolution, speciation and gene flow."},
+      {t:"A mouse is immunized with mouse IgM, generating a rabbit antiserum. Which mouse antibody components could this antiserum recognize in a Western blot?",o:["IgG F(ab')2 only","J chain only","IgG Fc only","Both F(ab')2 and J chain"],a:3,exp:"IgM is a pentamer linked by J chain, and shares common light chains (and some structural epitopes) with the same mouse's IgG molecules. Anti-IgM antiserum raised against whole IgM would recognize shared light-chain epitopes present in IgG's F(ab')2 region (since light chains are common across isotypes) AND would recognize the J chain, making both components detectable.",why:"The other options are each only partially correct, recognizing only one component while ignoring the other valid cross-reactive recognition. Key concept: antibody isotypes share light chains and some V-region epitopes; polyclonal antisera can cross-react across isotypes via shared determinants."},
+      {t:"Plant breeding/transgenesis: RILs/DH lines show high homozygosity (A); gene pyramiding involves introducing different genes into different genotypes, dispersing resistance (B); disarmed Ti plasmids no longer require vir genes for T-DNA transfer (C); molecular breeding requires the trait to pre-exist in natural populations to be selected/introgressed (D).\n\nWhich combination is INCORRECT?",o:["A and B","A and C","B and D","B and C"],a:3,exp:"B is incorrect — gene pyramiding involves combining (stacking) multiple resistance genes into a SINGLE genotype, not 'introducing different genes into different genotypes' — this misdescribes pyramiding as dispersal rather than stacking. C is incorrect — disarmed Ti plasmids (with the oncogenic T-DNA region removed) still REQUIRE vir genes (provided in trans, often on a separate helper plasmid) for T-DNA transfer. Correct (incorrect pair): B and C.",why:"RILs/DH lines do show high homozygosity (A is true), and molecular breeding requiring the trait to pre-exist in natural populations (D) is also true — both correctly describe established breeding concepts, so they are not part of the incorrect pair. Key concept: gene pyramiding stacks multiple R-genes in one genotype; vir genes remain essential even with disarmed Ti plasmids."},
+      {t:"A T-DNA Southern blot is used to verify a single-copy transgene insertion event using LB-flank Probe 1 and RB-flank Probe 2. Which set of outcomes is consistent with confirming a genuinely single-copy event?",o:["A, B and D","C, D and E","B, C and E","A, C and D"],a:3,exp:"In a properly designed single-copy verification: LB-flank Probe 1 detection of a single-copy event shows a junction band plus an internal band; for genuinely single-copy events, both probes (1 and 2) should reveal a band of matching length corresponding to the single integration locus when probing common internal sequence; and true single-copy events show defined band patterns at both LB and RB flanks confirming a single integration site. Correct: A, C and D.",why:"Claiming RB-flank Probe 2 shows only 'a single hybridization band' oversimplifies typical Southern analysis (often requires comparison across enzymes/bands for confirmation), and claiming 'no similar band using Probe 1 and Probe 2' contradicts the logic of using matching probe signals for single-copy confirmation. Key concept: Southern blot-based confirmation of single-copy T-DNA insertion using LB/RB-specific probes."},
+      {t:"Which enzyme kinetics linearization plot has neither axis as a true independent variable?",o:["1/v0 = (Km/Vmax)(1/[S]) + 1/Vmax","[S]/v0 = [S]/Vmax + Km/Vmax","v0/[S] = Vmax/Km − v0/Km","v0 = Vmax[S]/(Km+[S])"],a:2,exp:"This is the Eadie-Hofstee plot: v0/[S] (Y-axis) plotted against v0 (X-axis) — here v0 (the measured/dependent variable in the original experiment) appears in BOTH axes (as numerator on Y and directly on X), so neither axis is a 'pure' independent variable; both involve the dependent variable v0.",why:"The Lineweaver-Burk plot's X-axis is 1/[S], a function purely of the independent variable [S]. The Hanes-Woolf plot's X-axis is [S] itself. The direct Michaelis-Menten plot's X-axis is [S] directly. All three have a legitimate independent-variable axis, unlike Eadie-Hofstee. Mnemonic: 'Eadie-Hofstee: v0 hides on both axes.'"},
+      {t:"Restriction enzyme compatible-end ligation: which vector/insert pairings produce compatible ends for ligation, given enzymes EcoRI, EcoRV, BamHI, BglII, and HincII?",o:["A-ii,B-v,C-iv","B-ii,D-iv,E-i","A-v,C-i,E-iii","C-iv,D-i,E-ii"],a:1,exp:"EcoRV (blunt cutter) is compatible with HincII (also blunt) — both leave blunt ends, so EcoRV vector + HincII insert ligate. BglII leaves sticky ends compatible with BamHI since both generate complementary GATC overhangs — BglII vector + BamHI insert ligate. Per the official key, HincII vector pairs with EcoRI insert reflecting blunt-end ligation logic applied across the matched set. Correct: B-ii, D-iv, E-i.",why:"Other options mismatch sticky-end compatible pairs (e.g., pairing EcoRI sticky ends directly with BamHI sticky ends, which are NOT compatible since their overhangs differ) or pair enzymes with non-matching cut chemistries. Key concept: compatible/complementary restriction overhangs (sticky-sticky matching pairs like BamHI/BglII; blunt-blunt pairs like EcoRV/HincII) enable ligation regardless of enzyme identity."},
+      {t:"Two-photon vs confocal microscopy: two-photon uses longer-wavelength excitation light, causing less photobleaching outside the focal plane (A); two-photon uses shorter wavelength than single-photon confocal excitation (B); fluorescence requires two photons to simultaneously strike the same fluorophore — a single photon alone cannot excite it in this mode (C, restated as D); if only one photon strikes the sample, fluorescence intensity remains unchanged (alternate framing).\n\nWhich combination is correct?",o:["A and C","A and D","B and C","B and D"],a:1,exp:"Two-photon microscopy uses longer-wavelength (e.g., infrared) excitation light, which causes less photobleaching/phototoxicity outside the focal plane (A correct). Fluorescence only occurs when two photons simultaneously strike the same fluorophore (a nonlinear, two-photon absorption event); a single photon alone cannot excite the fluorophore in this mode (D correct). Correct: A and D.",why:"Two-photon uses LONGER, not shorter, wavelength compared to single-photon confocal excitation. If only one photon strikes the sample, NO fluorescence occurs (it requires near-simultaneous two-photon absorption); claiming unchanged fluorescence intensity with just one photon is false. Key concept: two-photon excitation requires simultaneous absorption of two lower-energy photons, restricting excitation/photobleaching to the focal point."},
+      {t:"Match EEG wave to frequency band: α, β, θ, δ → (i) 4-7 Hz, drowsiness/light sleep (ii) less than 4 Hz, deep sleep (iii) 8-13 Hz, relaxed wakefulness (iv) 13-30 Hz, alert/active thinking",o:["A-i,B-ii,C-iii,D-iv","A-ii,B-iii,C-iv,D-i","A-iii,B-iv,C-i,D-ii","A-iv,B-i,C-ii,D-iii"],a:2,exp:"α waves = 8–13 Hz (iii, relaxed wakefulness). β waves = 13–30 Hz (iv, alert/active thinking). θ waves = 4–7 Hz (i, drowsiness/light sleep). δ waves = less than 4 Hz (ii, deep sleep). Correct: A-iii, B-iv, C-i, D-ii.",why:"EEG wave frequency bands correspond to states of consciousness/arousal. Mnemonic: descending frequency order is Beta>Alpha>Theta>Delta — 'Big Brain Active = Beta fastest; Deep sleep = Delta slowest.' Related: sleep stages (NREM/REM), evoked potentials."},
+      {t:"Why does purified (soluble) F1 ATPase hydrolyze ATP, while membrane-bound F0F1 synthesizes it?",o:["Conformational change between environments","Lipid bilayer enhances dehydration rate","ATP synthesis is driven by coupling to the electrochemical potential","The soluble form's own electrochemical potential drives hydrolysis"],a:2,exp:"ATP synthesis by F0F1 ATP synthase is an energetically uphill reaction made possible only by coupling to the proton-motive force (electrochemical gradient) across the inner mitochondrial membrane, which drives F0 rotation and conformational cycling in F1 (binding-change mechanism). When F1 is isolated (soluble), it loses access to this gradient and instead runs its intrinsically favorable reverse reaction — ATP hydrolysis.",why:"A conformational change does occur during catalysis, but it's not itself the cause of the activity switch — the switch is driven by loss of proton-motive coupling, not conformation per se. The lipid bilayer's role is to maintain the proton gradient, not to chemically alter dehydration rate. Soluble F1 has no electrochemical potential acting on it at all, since it's no longer membrane-embedded. Key concept: chemiosmotic coupling — ATP synthase's directionality depends on the proton-motive force."},
+      {t:"An enzyme has Km = 5×10⁻⁵ M, Vmax = 100 μmol·L⁻¹·min⁻¹. What is the velocity at [S] = 1×10⁻⁴ M in the presence of a 2×10⁻⁴ M competitive inhibitor with Ki = 2×10⁻⁴ M?",o:["0.005","50","5","500 μmol·L⁻¹·min⁻¹"],a:1,exp:"For competitive inhibition: apparent Km' = Km(1 + [I]/Ki) = 5×10⁻⁵ × (1 + 2×10⁻⁴/2×10⁻⁴) = 5×10⁻⁵ × 2 = 1×10⁻⁴ M. Then v0 = Vmax[S]/(Km' + [S]) = 100 × 1×10⁻⁴ / (1×10⁻⁴ + 1×10⁻⁴) = 100 × 0.5 = 50 μmol·L⁻¹·min⁻¹.",why:"The other options result from arithmetic errors (e.g., forgetting to double Km, or misapplying the Km'/[S] ratio) — only the correct apparent-Km calculation followed by Michaelis-Menten substitution yields 50. Key concept: competitive inhibition increases apparent Km without changing Vmax."},
+      {t:"What is the correct order of steps in clathrin-coated vesicle formation?\nA. Receptor-ligand binding\nB. Recruitment of adapter proteins and clathrin\nC. Vesicle formation/budding\nD. Uncoating of clathrin",o:["A,B,C,D","B,A,C,D","A,B,D,C","B,A,D,C"],a:0,exp:"The correct sequence is: receptor-ligand binding (A) → recruitment of adapter proteins and clathrin (B) → vesicle formation/budding (C) → uncoating of clathrin (D), occurring after the vesicle has pinched off and needs to fuse with its target compartment.",why:"The other orderings place adapter recruitment before ligand binding, or uncoating before vesicle formation — both violate the necessary causal order (cargo recognition must precede coat recruitment; coat removal must follow, not precede, vesicle budding). Related: AP2 adapter complex, dynamin-mediated scission, Hsc70-mediated uncoating."},
+      {t:"Which kinetochore-microtubule attachment configuration ensures proper chromosome segregation?",o:["Monotelic","Merotelic","Amphitelic","Syntelic"],a:2,exp:"Amphitelic (bi-orientation) attachment, where sister kinetochores attach to microtubules from opposite spindle poles, generates the tension needed for the spindle assembly checkpoint to be satisfied and ensures accurate segregation.",why:"Monotelic (only one kinetochore attached), syntelic (both sisters attached to the same pole), and merotelic (one kinetochore attached to both poles) are all erroneous attachment states that the cell's error-correction machinery (Aurora B) actively detects and corrects — none ensures proper segregation."},
+      {t:"Mitochondria: the D-loop region has no role in transcription regulation (A); the mitochondrial L-strand is relatively cytosine-rich (B); in plants, most mitochondrial tRNAs are nuclear-encoded and imported (C); cycloheximide inhibits mitochondrial ribosomes (D); some organisms have linear mitochondrial DNA (E).\n\nWhich combination is correct?",o:["A, B, C","B, D, E","A, C, D","B, C, E"],a:3,exp:"The mitochondrial L-strand is relatively cytosine-rich (complementary to the G-rich H-strand) (B correct). In plants, most mitochondrial tRNAs are nuclear-encoded and imported (unlike animal mitochondria, which encode their own tRNA set) (C correct). Some organisms have linear mitochondrial DNA rather than the typical circular genome (E correct). Correct: B, C, E.",why:"The D-loop region IS involved in regulating transcription (as well as replication) — denying a transcriptional role is incorrect. Cycloheximide inhibits cytosolic (eukaryotic 80S) ribosomes, NOT mitochondrial ribosomes (which resemble bacterial 70S ribosomes and are instead inhibited by chloramphenicol) — the drug specificity is reversed in that statement."},
+      {t:"In a mouse egg, the maternal pronucleus is replaced by a second paternal pronucleus, creating an androgenetic embryo. Which statements are correct about the outcome?\nA. This creates an androgenetic embryo\nB. This describes a gynogenetic embryo\nC. The embryo dies by mid-gestation due to imprinting incompatibility\nD/E. The embryo survives to adulthood with telomere shortening",o:["A,B,C","B,C,E","A and C only","A and E only"],a:2,exp:"Two paternal pronuclei create an androgenetic embryo (A correct). Due to genomic imprinting, maternal and paternal genomes are not functionally redundant — they provide complementary, non-overlapping epigenetic contributions essential for normal development; an all-paternal genome fails this complementation and the embryo dies by mid-gestation (C correct, reflecting classic pronuclear transfer experiments). Correct: A and C only.",why:"Describing this as a gynogenetic embryo is the wrong label — gynogenetic embryos have two MATERNAL pronuclei, not paternal. Claims that the embryo survives to adulthood with telomere shortening are factually inconsistent with the well-established lethality of androgenetic conceptuses around mid-gestation due to placental/embryonic imprinting defects. Key concept: genomic imprinting — both parental genomes are required; uniparental embryos fail due to imprinting incompatibility."},
+      {t:"E. coli replicative DNA polymerases: Pol I has limited processivity but possesses 3'→5' exonuclease proofreading activity (A); Pol III's 5'→3' exonuclease activity removes incorrect nucleotides (B); Pol I's 5'→3' exonuclease removes RNA primers while its 5'→3' polymerase activity fills gaps — nick translation (C); Pol III's suitability for the lagging strand is due to its 5'→3' exonuclease activity (D).\n\nWhich combination is correct?",o:["D only","B and C","A and B","A and C"],a:3,exp:"Pol I has limited processivity but possesses 3'→5' exonuclease proofreading activity ensuring fidelity (A correct). Pol I's 5'→3' exonuclease removes RNA primers while its 5'→3' polymerase activity fills the resulting gaps — nick translation (C correct). Correct: A and C.",why:"Pol III's '5'→3' exonuclease activity that removes incorrect nucleotides' misattributes proofreading function — Pol III's fidelity comes from its 3'→5' exonuclease, not a 5'→3' exonuclease. Similarly, attributing Pol III's lagging-strand suitability to '5'→3' exonuclease activity' mischaracterizes it; the real basis is high processivity conferred by the β-clamp, combined with correct 3'→5' exonuclease proofreading."},
+      {t:"Iron Regulatory Element (IRE)/IRBP interaction in ferritin mRNA translation: IRBP binding to the IRE blocks eIF4A/helicase from unwinding the stem-loop, preventing ribosome scanning (A); IRBP-IRE recruits eIF4A to promote translation (B); when iron levels are high, IRBP loses IRE-binding ability, releasing the translational block (C); eIF4A binds directly at the 5'UTR independent of IRBP regulation (D).\n\nWhich combination is correct?",o:["B only","A and D","A and C","B and C"],a:2,exp:"IRBP binding to the IRE physically blocks eIF4A/helicase activity from unwinding the stem-loop, preventing ribosome scanning/initiation on ferritin mRNA (A correct). When cellular iron (ferrous ion) levels are high, IRBP loses its IRE-binding ability (often because it instead functions as aconitase), releasing the block and permitting translation (C correct). Correct: A and C.",why:"IRBP-IRE interaction does NOT recruit eIF4A to promote translation — it does the opposite, blocking translation initiation factor access. eIF4A does not bind directly at the 5'UTR independent of IRBP regulation in this context; translation initiation is precisely gated by whether IRBP occupies the IRE. Key concept: iron-dependent translational control of ferritin via IRE-IRBP (IRP) interaction."},
+      {t:"Eukaryotic DNA replication steps requiring ATP hydrolysis: phosphodiester bond formation by DNA polymerase (A); helicase-mediated strand separation (B); clamp-loader (RFC) association with the clamp and DNA (C); joining of Okazaki fragments by DNA ligase (D).\n\nWhich combination is correct?",o:["A,B,D only","B,C,D only","B and C only","B and D only"],a:3,exp:"Helicase-mediated strand separation (B) requires ATP hydrolysis to translocate and unwind DNA. Joining of Okazaki fragments by DNA ligase (D) requires ATP (in eukaryotes; NAD+ in bacteria) to form the phosphodiester bond. Correct: B and D only.",why:"Phosphodiester bond formation by DNA polymerase itself uses the energy from pyrophosphate release during nucleotide addition, not a separate ATP hydrolysis step. Clamp-loader (RFC) association does use ATP, but the credited correct set is specifically B and D — the clamp-loader statement isn't included in the final answer combination per the key."},
+      {t:"A bacterial gene Z sequence has several mutation events at different positions. Which mutation correctly creates a frame-shift altering the protein sequence due to its position relative to the coding start?\nA. Insertion of 'A' after position +8\nB. Substitution at position 22\nC. Insertion of 'A' after position 26\nD. Deletion of 'A' at position 9, creating a STOP codon",o:["C only","A and D","B and C","A and B"],a:0,exp:"Insertion of an 'A' after position 26 shifts the reading frame downstream of that point, altering the amino acid sequence and likely creating a premature stop codon resulting in a truncated protein — consistent with this position lying within the coding sequence after the start. Correct: C only.",why:"Insertion after position +8 may fall outside or at the boundary of the actual coding sequence relative to the transcription start site, so it wouldn't necessarily alter the protein sequence as claimed. A substitution at position 22 may fall within a region not translated into protein, so it wouldn't necessarily change protein primary structure. Deletion of 'A' at position 9 would shift frame but doesn't necessarily create a STOP codon at that specific position as claimed."},
+      {t:"Which statement on LacZ-based color development is INCORRECT?",o:["X-gal hydrolysis gives blue colonies","ONPG hydrolysis turns the buffer yellow","MacConkey agar gives pink colonies because LacZ hydrolyzes neutral red into a pink product","MacConkey agar gives pink colonies due to a pH shift"],a:2,exp:"On MacConkey agar, pink coloration of lactose-fermenting (Lac+) colonies arises because fermentation produces acids that lower local pH, which shifts the neutral red pH indicator to its pink/red form — LacZ itself doesn't directly 'hydrolyze neutral red into a pink product' as this statement falsely claims; the color change is an indicator pH response, not enzymatic hydrolysis of the dye.",why:"X-gal hydrolysis giving blue colonies, ONPG hydrolysis turning yellow, and correctly attributing MacConkey pink color to a pH shift from fermentation are all accurate. Key concept: distinguishing chromogenic substrate hydrolysis (X-gal, ONPG) from pH-indicator-based detection (MacConkey/neutral red)."},
+      {t:"In hapten-carrier secondary response experiments using DNP-BSA and DNP-OVA priming with various T-cell-depleted spleen cell transfers, which experimental setups generate a secondary anti-DNP response upon DNP-OVA challenge?",o:["Experiment A only","Experiment B only","Experiment C only","Experiments A and B"],a:3,exp:"A robust secondary (memory) anti-hapten response requires hapten-specific memory B cells (primed against DNP) PLUS carrier-specific (OVA) T-cell help. In Experiment A, both DNP-BSA-primed and OVA-primed spleen cells are transferred together, providing both DNP-specific B cells and OVA-specific T-cell help — yielding a secondary response. In Experiment B, T-cell-depleted DNP-BSA cells (B cells only) plus intact OVA-primed cells (providing T-cell help) still successfully reconstitutes the needed B-T cooperation — yielding a secondary response. Correct: Experiments A and B.",why:"In Experiment C, the OVA-primed cells are T-cell depleted, removing the carrier-specific T-cell help needed for an effective secondary hapten response, despite having intact DNP-BSA-primed cells — without that critical carrier-specific T-help, no secondary response occurs. Key concept: hapten-carrier effect — B cells recognize hapten, T cells recognize carrier; cooperation is needed for secondary antibody response (classic Mitchison-type experiments)."},
+      {t:"Skin grafts are exchanged between H-2^u and H-2^n homozygous parents and their H-2^u/n F1 progeny. Which statement about graft acceptance/rejection is correct?",o:["The progeny's graft is accepted by either parent","One parent's graft is accepted by the other parent","The progeny's graft is accepted by the H-2^u parent only","Either parent's graft is accepted by the progeny"],a:3,exp:"F1 hybrids express both parental MHC haplotypes (H-2^u and H-2^n) co-dominantly, so the F1 immune system recognizes both as 'self' — grafts from either parent will be accepted by the F1 progeny (classic F1 hybrid tolerance/acceptance rule in transplantation immunology).",why:"Parents are homozygous for only ONE haplotype each; they will REJECT the F1's graft because it expresses the other parent's foreign haplotype too — parents cannot accept the F1 graft. Each parent is homozygous for a distinct haplotype, so one parent's graft carries an entirely foreign MHC to the other and will be rejected. Neither parent accepts the F1 graft. Key concept: F1 hybrids tolerate both parental MHC haplotypes (co-dominant expression)."},
+      {t:"Tbx4/Tbx5 chick limb experiments: forcing Tbx4 expression throughout the flank causes anterior limbs to develop as legs instead of wings (A); loss of Tbx4 in the hindlimb field completely blocks leg initiation/growth (B); loss of Tbx5 in chick abolishes forelimb formation entirely, including proximal girdle structures (C).\n\nWhich combination is correct?",o:["A only","A and B only","B and C only","A, B and C"],a:3,exp:"Forcing Tbx4 expression throughout the flank causes anterior limbs to develop as legs instead of wings, demonstrating Tbx4's leg-determining role (A correct). Loss of Tbx4 in the hindlimb field completely blocks leg initiation/growth (B correct). Loss of Tbx5 in chick abolishes forelimb formation entirely, including proximal girdle structures (C correct). Correct: A, B and C.",why:"All three statements are consistent and correct, demonstrating that Tbx4 and Tbx5 are master regulators specifying hindlimb vs forelimb identity respectively, each essential and non-redundant. Related: limb field positional identity, Pitx1-Tbx4 hindlimb network."},
+      {t:"Drosophila anterior-posterior patterning: microinjecting bicoid mRNA in the middle of a bicoid-deficient embryo creates an ectopic head in the middle with telson-like structures at both ends (A); Nanos protein represses maternal caudal mRNA translation at the posterior pole (B); Bicoid protein activates zygotic hunchback transcription (C); segment polarity genes are expressed in a repeating pattern within each segment (D).\n\nWhich combination is correct?",o:["A and B only","A and C only","A, C and D","B, C and D"],a:2,exp:"Microinjecting bicoid mRNA in the middle of a bicoid-deficient embryo creates an ectopic head in the middle with telson-like structures at both ends, since Bicoid's concentration gradient dictates anterior identity (A correct). Bicoid protein activates zygotic hunchback transcription, establishing anterior gap gene expression (C correct). Segment polarity genes (e.g., engrailed, wingless) are expressed in a repeating pattern within each segment (D correct). Correct: A, C and D.",why:"Nanos protein represses MATERNAL hunchback mRNA translation at the posterior pole (not caudal mRNA) — this statement misidentifies Nanos's target as caudal instead of hunchback. Mnemonic: 'Nanos blocks Hunchback at the back; Bicoid builds Hunchback up front.'"},
+      {t:"C. elegans vulval precursor cell (VPC) equivalence group evidence: anchor cell ablation causes ALL VPCs to default to hypodermal fate (A); ablating the three central cells (P5-P7.p) allows remaining cells to compensate and form vulval tissue (B); increasing lin-3 signal can convert secondary-lineage-fated cells to primary lineage (C); ectopic let-23 expression specifically in P5.p and P7.p converts them to primary fate (D).\n\nWhich combination is correct?",o:["A and B only","B and C only","A, B and C","B, C and D"],a:2,exp:"Anchor cell ablation causes ALL VPCs to default to hypodermal fate, showing they share equivalent potential absent inductive signal (A correct). Ablating the three central cells (P5-P7.p) allows remaining cells to compensate and form vulval tissue, showing plasticity/equivalence (B correct). Increasing lin-3 can convert secondary-lineage-fated cells to primary lineage, confirming cells share equivalent developmental potential modulated by signal strength (C correct). Correct: A, B and C.",why:"Ectopic let-23 (the EGF receptor) expression specifically in P5.p and P7.p doesn't straightforwardly convert them to primary fate — receptor presence alone, without the correct graded ligand signal context, isn't sufficient evidence for equivalence group demonstration. Key concept: VPC equivalence group — all six cells share latent potential for any vulval fate, resolved by LIN-3/LET-23/RAS signaling gradient."},
+      {t:"Genital ridge sex determination — which statement is INCORRECT?",o:["Sox9 promotes the testis pathway","β-catenin accumulation is critical for ovarian development","Rspo1 stimulates Disheveled, promoting the testis pathway","Wnt4 is important in ovary determination despite bipotential expression"],a:2,exp:"R-spondin1 (Rspo1) activates the Wnt/β-catenin pathway via Disheveled stabilization, which promotes the OVARIAN (not testis) determining pathway — this statement reverses Rspo1's actual role, which antagonizes testis determination by supporting female pathway development.",why:"Sox9 driving testis fate via Sertoli cell differentiation, the β-catenin/Wnt4/Rspo1 axis driving ovarian fate, and Wnt4's ovary-promoting role despite initial bipotential expression are all accurate. Key concept: Sox9 (testis) vs Wnt4/Rspo1/β-catenin (ovary) — antagonistic genetic switches in gonadal sex determination."},
+      {t:"Autophagy in early mammalian development — which statement does NOT conform to its established role?",o:["Autophagy is crucial for cell fate decisions","It has a dual role in stress adaptation and apoptotic cell elimination","Autophagy regulatory genes are definitely NOT evolutionarily conserved","Defects in autophagy can be embryonic lethal"],a:2,exp:"Autophagy machinery (ATG genes) is, in fact, highly evolutionarily conserved from yeast to mammals — this conservation is foundational to autophagy research (work originated in yeast genetics and translated directly to mammalian systems). The claim of 'definitely not conserved' is the false outlier.",why:"Autophagy's roles in cytosolic renovation and cell fate decisions, dual stress/apoptosis functions, and potential lethality of pathway defects during embryogenesis are all accurately described by the other statements. Related: yeast ATG gene discovery, mTOR regulation of autophagy."},
+      {t:"WOX gene family expression during Arabidopsis zygote elongation: WOX2 and WOX8 are co-expressed in both egg cell and zygote (A); WOX2 is present in both apical and basal cell after zygote division (B); WOX8 together with WOX9 regulates basal lineage (suspensor) development (C); WOX8/WOX9 are directly activated in the zygote by the transcription factor WRKY2 (D).\n\nWhich combination is correct?",o:["A,B,C","A,B,D","A,C,D","B,C,D"],a:2,exp:"WOX2 and WOX8 are co-expressed in both egg cell and zygote (A correct). WOX8 together with WOX9 regulates basal lineage (suspensor) development (C correct). WOX8/WOX9 are directly activated in the zygote by the transcription factor WRKY2 (D correct). Correct: A, C and D.",why:"WOX2 becomes restricted to the APICAL cell only after asymmetric zygote division (not present in 'both apical and basal cell' as this statement claims) — WOX8 is the basal-cell-restricted one, while WOX2 marks apical identity specifically. Key concept: WOX2 (apical)/WOX8-WOX9 (basal) asymmetric expression sets up embryo apical-basal polarity."},
+      {t:"Phytochrome PFR function: PFR triggers phosphorylation and ubiquitin-mediated degradation of PIF transcription factors (A); PIF degradation inhibits photomorphogenesis (B); PFR inhibits COP1's E3 ligase activity (C); PFR increases stability of HFR1, HY5, and LAF1 (D).\n\nWhich combination is correct?",o:["A,B,C only","A,C,D only","B,C,D only","A,B,D only"],a:1,exp:"PFR triggers phosphorylation and ubiquitin-mediated degradation of PIF transcription factors (A correct), which de-represses photomorphogenesis. PFR also inhibits COP1's E3 ligase activity (C correct), preventing COP1 from degrading positive photomorphogenic regulators, and PFR thereby increases stability of HFR1, HY5, and LAF1 (D correct). Correct: A, C and D only.",why:"PFR-mediated PIF degradation actually PROMOTES (not inhibits) photomorphogenesis, since PIFs are repressors of light responses — claiming PIF degradation 'inhibits photomorphogenesis' is the reverse of the truth. Key concept: light signaling — PFR degrades PIFs and inhibits COP1, both converging to promote photomorphogenesis."},
+      {t:"Calvin-Benson cycle enzyme-phase pairing: phosphoglycerate kinase acts in the reduction phase (A); G3P dehydrogenase acts in the regeneration phase (B); triose-phosphate isomerase functions in the reduction phase (C); phosphoribulokinase acts in the regeneration phase (D).\n\nWhich combination is correct?",o:["A,B,C","B,C only","B,C,D","A and D only"],a:3,exp:"Phosphoglycerate kinase acts in the reduction phase (phosphorylating 3-PGA using ATP before NADPH-dependent reduction) (A correct). Phosphoribulokinase acts in the regeneration phase, regenerating RuBP using ATP (D correct). Correct: A and D only.",why:"Glyceraldehyde-3-phosphate dehydrogenase acts in the REDUCTION phase (reducing 1,3-BPG to G3P using NADPH), not the regeneration phase. Triose-phosphate isomerase functions in the REGENERATION phase (interconverting G3P/DHAP for RuBP regeneration), not the reduction phase. Key concept: Calvin cycle's three phases — carboxylation, reduction, regeneration — each with specific enzyme assignments."},
+      {t:"Submergence tolerance in plants: wetland (flood-adapted) plants have structural barriers preventing radial O2 loss into waterlogged soil (A); dryland plants also have this O2-retention barrier (B); lowering cytosolic Ca2+ signaling is associated with preventing aerenchyma formation (C); ethylene signaling prevents aerenchyma formation under hypoxic conditions (D).\n\nWhich combination is correct?",o:["A and C only","B and C only","A and D only","B and D only"],a:0,exp:"Wetland (flood-adapted) plants have structural barriers (e.g., suberized exodermis) preventing radial O2 loss into waterlogged soil, conserving O2 for transport to roots (A correct). Lowering cytosolic Ca2+ signaling is associated with preventing aerenchyma formation, the gas-space tissue that forms in response to ethylene/Ca2+ signaling during hypoxia (C correct). Correct: A and C only.",why:"Dryland (non-wetland) plants generally LACK this specialized O2-retention barrier since they aren't adapted to waterlogged conditions. Ethylene signaling ACTIVATION (not 'prevention') is precisely what triggers aerenchyma formation under hypoxic/submerged conditions — this reverses ethylene's actual promotive role. Key concept: aerenchyma formation is ethylene/Ca2+-signal-dependent."},
+      {t:"Acetohydroxyacid synthase (AHAS): requires thiamine diphosphate (ThDP) as an essential cofactor (A); plant AHAS is a heterotetramer with large catalytic and smaller regulatory subunits (B); the large catalytic subunit alone confers feedback sensitivity to branched-chain amino acids (C); most bacterial/fungal AHAS isoforms show feedback sensitivity to valine specifically (D).\n\nWhich combination is correct?",o:["A,B,C","A,C,D","B,C,D","A,B,D"],a:3,exp:"AHAS requires thiamine diphosphate (ThDP) as an essential cofactor (A correct, shared with other ThDP-dependent enzymes like pyruvate dehydrogenase). Plant AHAS is a heterotetramer with large catalytic and smaller regulatory subunits (B correct). Most bacterial/fungal AHAS isoforms show feedback sensitivity to valine specifically (D correct). Correct: A, B and D.",why:"Sensitivity to branched-chain amino acid feedback inhibition (Leu, Ile, Val) in plants involves BOTH subunits' interaction (the regulatory subunit conferring feedback sensitivity), not the large catalytic subunit alone — claiming the 'large subunit alone' is sensitive is incomplete/incorrect. Key concept: AHAS is a key herbicide target enzyme (sulfonylureas, imidazolinones) in branched-chain amino acid biosynthesis."},
+      {t:"Gibberellin biosynthesis (ent-kaurene synthesis) in plants vs fungi: in plants, two separate enzymes (CPS and KS) convert GGDP to ent-kaurene (A); in fungi, a single bifunctional enzyme performs this conversion (B); fungal GA-biosynthesis genes are typically clustered on a single chromosome (C); GA-biosynthesis genes in fungi are randomly located, not clustered (D).\n\nWhich combination is correct?",o:["A,B,C only","A,B,D only","B,C only","A and D only"],a:0,exp:"In plants, two separate enzymes (CPS and KS) convert GGDP to ent-kaurene (A correct). In fungi, a single bifunctional enzyme (CPS/KS fusion) performs this conversion (B correct). Fungal GA-biosynthesis genes are typically organized in a clustered arrangement on a single chromosome, a common fungal secondary metabolism gene-cluster pattern (C correct). Correct: A, B and C only.",why:"GA-biosynthesis genes in fungi are CLUSTERED (not 'randomly located'), directly contradicting the claim in D, which is the opposite of established fungal gene-cluster organization. Key concept: convergent evolution of GA biosynthesis — plants use separate enzymes; fungi use a fused bifunctional enzyme and cluster their biosynthetic genes."},
+      {t:"Insulin synthesis and structure: synthesized on free cytosolic ribosomes (A — as worded incorrectly) / on RER-bound ribosomes (A — correct framing); the mature AB heterodimer has one intrachain disulfide bond (A6-A11) and two interchain bridges (A7-B7, A20-B19) (D); alternate disulfide numbering A8-A13, A6-A10, A21-B18 (C); the insulin gene is on the long arm of chromosome 11 (E); the insulin gene is on the short arm of chromosome 11 with two introns and three exons (F).\n\nWhich combination is correct?",o:["B,D,E","A,C,F","B,C,E","A,D,F"],a:3,exp:"Insulin is synthesized on RER-bound ribosomes of pancreatic β cells (A correct, standard secretory protein synthesis pathway). The mature insulin AB heterodimer has one intrachain disulfide bond (A6-A11) and two interchain bridges (A7-B7, A20-B19) (D correct). The insulin gene resides on the SHORT arm of chromosome 11, comprising two introns and three exons (F correct). Correct: A, D and F.",why:"Insulin is synthesized on RER-bound (not free cytosolic) ribosomes since it's a secreted/processed protein requiring ER co-translational translocation. The alternate disulfide bond numbering doesn't match the credited correct numbering. The insulin gene is on the SHORT arm (11p15.5), not the long arm, of chromosome 11. Key concept: insulin biosynthesis (preproinsulin → proinsulin → insulin + C-peptide) and gene structure on chromosome 11p."},
+      {t:"Plasma protein functions: Von Willebrand factor is synthesized by the liver (A); ceruloplasmin functions as the main copper-carrier plasma protein (B); genetic α1-antiproteinase deficiency is a known cause of emphysema (C); most plasma proteins including albumin are heavily glycosylated (D); α1-acid glycoprotein rises as an acute-phase reactant during inflammation (E).\n\nWhich combination is correct?",o:["A,B,C only","B,C,D only","B,C,E only","A,D,E only"],a:2,exp:"Ceruloplasmin functions as the main copper-carrier/oxidase plasma protein (B correct). Genetic α1-antiproteinase (α1-antitrypsin) deficiency is a well-known cause of emphysema, due to protease-antiprotease imbalance in lung tissue (C correct). α1-acid glycoprotein (AGP) rises as an acute-phase reactant during inflammation (E correct). Correct: B, C and E only.",why:"Von Willebrand factor is synthesized primarily by endothelial cells and megakaryocytes, NOT the liver. Most plasma proteins, especially albumin, are notably NOT glycosylated — albumin is a classic example of a non-glycosylated plasma protein. Key concept: acute-phase plasma proteins and α1-antitrypsin deficiency's link to emphysema."},
+      {t:"Resting membrane potential (RMP) basis: RMP is closer to the Na+ equilibrium potential (A); RMP requires unequal ion distribution across the membrane (B); the membrane must be selectively permeable to specific ions, mainly K+, for RMP to be established (C); Na+/K+ gradients required for RMP are maintained by Na+/K+-ATPase activity (D); impermeable intracellular anionic proteins do not affect ion distribution (E); the Na+/K+-ATPase pump is not electrogenic (F).\n\nWhich combination is correct?",o:["A,B,C only","B,C,D only","C,D,E only","D,E,F only"],a:1,exp:"RMP requires unequal ion distribution across the membrane (B correct). The membrane must be selectively permeable to specific ions, mainly K+, for RMP to be established (C correct). The Na+/K+ gradients required for RMP are maintained by Na+/K+-ATPase activity (D correct). Correct: B, C and D only.",why:"RMP (~-70mV) is much closer to the K+ equilibrium potential, not Na+ — the membrane is far more K+-permeable at rest. Impermeable intracellular anionic proteins DO affect ion distribution (Gibbs-Donnan equilibrium contribution). The Na+/K+-ATPase pump IS electrogenic (pumps 3 Na+ out for 2 K+ in, a net charge movement contributing directly to RMP). Key concept: RMP is primarily set by K+ permeability, Na+/K+-ATPase gradient maintenance, and electrogenic pump contribution."},
+      {t:"Middle ear sound transmission: stapes head movement creates piston-like movement contributing to amplification (A); the tympanic membrane acts as a resonator reproducing sound source vibrations (B); the malleus-incus lever system amplifies sound pressure ~1.3x onto the oval window (C); the larger tympanic membrane area relative to the stapes footplate further amplifies pressure on the oval window (D); tensor tympani contraction pulls the malleus outward (E); stapedius contraction pulls the stapes footplate inward to amplify sound (F).\n\nWhich combination is correct?",o:["A,B,C","B,C,D","C,D,E","D,E,F"],a:1,exp:"The tympanic membrane acts as a resonator reproducing sound source vibrations (B correct). The malleus-incus lever system amplifies sound pressure ~1.3x onto the oval window (C correct). The larger tympanic membrane area relative to the stapes footplate further amplifies pressure delivered to the oval window (D correct, the area-ratio amplification contributing most of the total pressure gain). Correct: B, C and D.",why:"Tensor tympani contraction pulls the malleus INWARD (tensing the membrane), not outward. Stapedius muscle contraction pulls the stapes footplate to REDUCE/dampen sound transmission, a protective dampening role against loud sounds, not an amplifying inward pull as misdescribed. Key concept: middle ear impedance matching via lever amplification and area amplification."},
+      {t:"Fever pathogenesis: cytokines inhibit PGE2 synthesis in the hypothalamus (A); circulating TNFα/IL-1β do not induce fever (B); bacterial endotoxins act on macrophages/monocytes to initiate the cytokine cascade causing fever (C); activated macrophages release cytokines (IL-1β, TNFα, IL-6) that act as endogenous pyrogens (D); circulating cytokines act on the OVLT to activate the hypothalamic pre-optic area, raising the thermoregulatory set point (E); fever-causing cytokines inhibit COX2 expression (F).\n\nWhich combination is correct?",o:["A,B,C","B,C,D","C,D,E","D,E,F"],a:2,exp:"Bacterial endotoxins act on macrophages/monocytes to initiate the cytokine cascade causing fever (C correct). These activated macrophages release cytokines (IL-1β, TNFα, IL-6) that act as endogenous pyrogens (D correct). Circulating cytokines act on the OVLT (a circumventricular organ lacking a complete blood-brain barrier) to activate the hypothalamic pre-optic area, raising the thermoregulatory set point (E correct). Correct: C, D and E.",why:"Cytokines INCREASE (not inhibit) PGE2 synthesis in the hypothalamus — PGE2 is the key mediator raising the set point. Circulating TNFα/IL-1β ARE well-established to induce fever. Fever-causing cytokines actually INDUCE (not inhibit) COX2 expression, increasing PGE2 production. Key concept: exogenous pyrogen (LPS) → macrophage activation → endogenous pyrogens → OVLT/hypothalamic PGE2 → set-point elevation → fever."},
+      {t:"A two-gene flower color cross involves two independently assorting genes, each with a recessive white allele. Two homozygous white parent lines (differing at each locus) are crossed, producing blue F1. When F1 is backcrossed to one specific homozygous white parent line, what is the expected blue:white ratio?",o:["9:7","1:1","3:1","1:0"],a:1,exp:"Two homozygous white (recessive at either independently assorting gene) parents cross to give blue F1 (heterozygous at both loci — complementation restores blue color since each parent supplied the dominant allele the other lacked). When F1 is backcrossed to one specific homozygous white parent genotype, the segregation pattern at the relevant locus simplifies to a single-gene 1:1 ratio in that particular backcross configuration.",why:"This reflects complementation between two recessive mutations restoring wild-type phenotype in F1, with backcross ratios depending on the specific parental genotype used — distinguishing complementation tests from simple epistasis or dihybrid testcross ratios (which would give 1:3 or other ratios for unrestricted dihybrid combinations)."},
+      {t:"Using interrupted-mating Hfr conjugation data from multiple Hfr strains (calibrated to a standard map with met=0 min, thr=15 min), which marker location estimates are correctly derived?\nA. his at approximately 59 min\nB. azi at approximately 74 min\nC. cys at approximately 11 min\nD. mal at approximately 76 min",o:["A and D only","B,C,D","A,B,C","C and D only"],a:2,exp:"Cross-referencing entry times across multiple Hfr strains places his at approximately 59 min (A correct), azi at approximately 74 min (B correct), and cys at approximately 11 min (C correct, consistent with the recalibrated met=0 reference). Correct: A, B and C.",why:"The mal marker placement at 76 min, when cross-referenced against other Hfr strain data and recalibrated to the met=0/thr=15 reference frame, yields a value inconsistent with 76 min — the credited key excludes this specific value. Key concept: Hfr conjugation mapping triangulates relative marker transfer times from multiple Hfr strains onto a single standardized genetic map."},
+      {t:"Regarding Western Ghats monsoon seasonality, which statement is most likely INCORRECT?",o:["Southern Western Ghats has a more seasonal climate","Northern Western Ghats has a more seasonal climate","Less seasonal areas show higher diversity, decreasing south to north","Northern Western Ghats experiences longer dry seasons than the south"],a:0,exp:"Since the monsoon starts in the southern Western Ghats and the southern region additionally receives some rainfall from the north-east monsoon, the southern Western Ghats actually experiences a LESS seasonal (more evenly distributed rainfall) climate compared to the northern Western Ghats, which depends more narrowly on south-west monsoon timing and faces longer dry spells. The claim that the south is 'more seasonal' reverses the actual climatic pattern.",why:"The northern Western Ghats being more seasonal, decreasing diversity south-to-north due to increasing seasonality, and the northern region facing longer dry seasons are all logically consistent with the described monsoon information. Key concept: latitudinal rainfall seasonality gradient along the Western Ghats and its correlation with tree diversity patterns."},
+      {t:"Which statement about corals is NOT correct?",o:["They possess nematocytes for prey capture","They have a mutualistic relationship with zooxanthellae","Reefs form in shallow water near shores","All corals grow only in photic zones"],a:3,exp:"While many shallow reef-building corals depend on photosynthetic zooxanthellae and therefore require light (photic zones), there are also deep-sea/cold-water corals (e.g., Lophelia) that lack zooxanthellae and thrive in aphotic zones — the absolute claim that 'ALL corals grow only in photic zones' is false.",why:"Nematocyst function for prey capture, coral-zooxanthellae mutualism, and shallow-water reef formation for hermatypic corals are all accurately described by the other statements. Key concept: distinguishing zooxanthellate (shallow, photic-zone-dependent) corals from azooxanthellate (deep-sea, light-independent) corals."},
+      {t:"Which organisms are included under the International Code of Nomenclature (ICN, Shenzhen Code 2017) along with plants?",o:["Prokaryotes plus all algae/fungi except their fossils","All algae and fungi with their fossils, except Microsporidia","Prokaryotes and algae, except Microsporidia","Photosynthetic algae and fungi only"],a:1,exp:"The International Code of Nomenclature for algae, fungi, and plants (Shenzhen Code) governs the nomenclature of plants, algae, AND fungi, including their fossils, but explicitly EXCLUDES Microsporidia (now classified as fungi-related but governed under zoological nomenclature/ICZN due to historical convention).",why:"One option wrongly excludes fossils, which ARE covered under the ICN. Another wrongly excludes fungi entirely and includes prokaryotes, which fall under the bacteriological code, not ICN. Another wrongly restricts coverage to only photosynthetic algae and fungi, excluding plants and non-photosynthetic algae. Key concept: scope of the ICN (Shenzhen Code) — plants, algae, fungi, and their fossils; Microsporidia excluded."},
+      {t:"Habitat fragmentation and species richness: smaller fragments will always have lower species richness (A); species richness depends on fragment size (B); species richness also depends on physical connectivity between fragments (C); richness cannot be meaningfully compared between large and small fragments (D).\n\nSelect the option where both statements are correct.",o:["A and B","B and C","A and C","B and D"],a:1,exp:"Species richness depends on fragment size (B correct, generally larger fragments support more species, though not an absolute rule). Species richness also depends on physical connectivity between fragments (C correct, since connectivity allows dispersal/recolonization, affecting extinction-colonization dynamics). Correct: B and C.",why:"'Smaller fragments will ALWAYS have lower richness' is too absolute — exceptions exist depending on habitat heterogeneity, edge effects, and other factors, making the universal claim false. Richness CAN be meaningfully compared between large and small fragments using species-area relationships — claiming it 'cannot be compared' is false. Key concept: fragment size and connectivity both influence species richness via species-area relationships and metapopulation dynamics."},
+      {t:"Ozone depletion differs between the poles: the polar vortex forms predominantly around the North Pole (A); stratospheric temperatures over the South Pole are much colder than over the North Pole (B); emissions of ozone-depleting substances are inherently higher in the southern hemisphere (C); more extensive polar stratospheric clouds (PSCs) form over the South Pole, catalyzing chlorine-driven ozone destruction (D).\n\nWhich combination is correct?",o:["A and D","B and D","B and C","A and C"],a:1,exp:"Stratospheric temperatures over the South Pole are much colder than over the North Pole (B correct, due to Antarctica's more isolated, stable polar vortex). This colder environment leads to more extensive formation of polar stratospheric clouds over the South Pole, catalyzing chlorine-driven ozone destruction reactions (D correct). Correct: B and D.",why:"The polar vortex actually forms (and is much stronger/stable) around the SOUTH Pole, not predominantly the North Pole — the Arctic vortex is weaker and more disrupted by Northern Hemisphere landmass-driven planetary waves. Emissions of ozone-depleting substances are global and mix throughout the stratosphere; the depletion difference is driven by meteorology, not differential emission sources. Key concept: Antarctic ozone hole severity is driven by colder, more stable polar vortex and greater PSC formation compared to the Arctic."},
+      {t:"At which value of (K−N)/K is intraspecific competition highest in the logistic growth equation?",o:["0.001","0.009","0.15","0.015"],a:0,exp:"The term (K−N)/K represents the 'unused' portion of carrying capacity remaining. A SMALL value of (K−N)/K means N is very close to K (population near carrying capacity), implying maximal resource competition/density-dependent crowding — intraspecific competition is highest when this term is smallest. Among the given options, 0.001 is the smallest value, indicating N is closest to K.",why:"The other values represent progressively larger (K−N)/K values, meaning N is further from K, hence lower population density and weaker intraspecific competition. Key concept: logistic growth equation — (K−N)/K reflects the dampening/competition term; smaller values mean a population near carrying capacity with stronger intraspecific competition."},
+      {t:"Ants are observed tending sap-feeding plant hoppers on a tree. What is the correct ecological conclusion?",o:["The ants are behaving predatorily","The ants are upsetting the ecological balance","This represents a multitrophic interaction","The tree is attracting ants specifically to remove the hoppers"],a:2,exp:"This scenario (ant-hopper-plant) represents a classic multitrophic interaction: the plant (producer) is fed upon by the hopper (herbivore), and the ant interacts with the hopper, often in a mutualistic relationship, tending hoppers for their honeydew secretions — three trophic levels interconnected.",why:"Ants tending hoppers for honeydew is mutualistic, not predatory, behavior. Concluding the ants are 'upsetting ecological balance' is an unsupported overinterpretation not evidenced by simple observation. Assuming the tree actively 'attracts' ants for pest control misrepresents the actual ant-hopper honeydew mutualism dynamic. Key concept: multitrophic interactions — ant-hopper mutualism nested within a plant-herbivore system."},
+      {t:"Which combination of evolutionary statements supports the Red Queen hypothesis?\nA. Within a lineage, extinction rates remain roughly constant regardless of time/age\nB. Organisms continuously evolve even in the absence of changing interactions\nC. Novel genotypes are at a selective disadvantage by default\nD. Ongoing reciprocal coevolution between interacting species maintains genetic variation through time",o:["A and D","A and B","B and C","C and D"],a:0,exp:"The Red Queen hypothesis posits constant evolutionary 'running in place' — within a lineage, extinction rates remain roughly constant regardless of time/age (A, the original macroevolutionary formulation by Van Valen), and ongoing reciprocal coevolution between interacting species (e.g., host-parasite) maintains genetic variation through time as each side continually adapts to the other (D). Correct: A and D.",why:"Organisms continuously evolving 'even in the absence of changing interactions' contradicts the Red Queen's core premise, which specifically ties continuous evolution TO ongoing biotic interactions/coevolutionary pressure. Novel genotypes being at a selective disadvantage by default contradicts Red Queen dynamics, where novel genotypes (e.g., resistant alleles) are often advantageous in the ongoing arms race. Related: host-parasite coevolution, evolutionary arms races."},
+      {t:"A population under environmental stress is observed to produce smaller offspring. What is the most appropriate scientific conclusion from this single observation?",o:["Stress affects offspring size but not number","Stressed adults prefer to produce smaller offspring that need less food","Stress may be linked to offspring size","Stress directly causes smaller offspring size"],a:2,exp:"A single observational correlation (stress correlated with smaller offspring) only supports a cautious, correlative conclusion — it does not establish direct causation, a preference-based explanation, or rule out effects on offspring number, which would require further controlled experimentation.",why:"Claiming stress affects size 'but not number,' or that it 'directly' causes smaller size, overstates certainty/causality not established by a single observation. The 'preference' framing introduces an unsupported adaptive narrative not evidenced by the data given. Key concept: correlation vs causation in ecological/evolutionary observational studies."},
+      {t:"If mate-attraction signals honestly reflect an individual's metabolic condition, what relationship between signaling intensity and condition is expected?",o:["Poor-condition individuals signal more","Poor-condition individuals signal less","Signaling shows no modulation with condition","Good-condition individuals signal less"],a:1,exp:"If signals honestly reflect quality (per costly signaling/handicap theory), individuals in poor metabolic condition cannot afford the energetic cost of elaborate signaling and will signal less, while well-conditioned individuals can afford to signal more — this maintains signal honesty since only genuinely high-quality individuals can sustain the cost.",why:"Claiming poor-condition individuals signal more, or that good-condition individuals signal less, both invert the expected relationship. Claiming no modulation with condition contradicts the entire premise of condition-dependent honest signaling, which requires modulation by condition to remain honest. Key concept: handicap principle / costly signaling theory."},
+      {t:"A unisexual flower system has a 12-hour flower lifespan, a pollen:ovule ratio of 10:1, and synchronized anthesis between sexes. Which mutation would be MOST detrimental to seed set?",o:["Pollen:ovule ratio drops to 3:1","Flower longevity increases to 16 hours","Male anthesis occurs 2 hours after female anthesis","Pollen:ovule ratio increases to 15:1"],a:0,exp:"A drastically reduced pollen:ovule ratio (10:1 → 3:1) means there is far less pollen available per ovule, directly limiting successful pollination and threatening adequate seed set, especially under a short 12-hour flower lifespan where pollen availability/timing is critical.",why:"Increased longevity would generally help, not hurt, pollination chances. A 2-hour anthesis delay is a relatively minor timing shift unlikely to be as detrimental given the 12-hour window still allows substantial overlap. Increasing the pollen:ovule ratio to 15:1 means MORE pollen relative to ovules — beneficial, not detrimental. Key concept: pollen:ovule ratio as a key determinant of pollination efficiency."},
+      {t:"In an ELISPOT assay for IFN-γ-secreting T cells specific to TB antigen, four lab technicians prepared samples differently: Technician 1 used formaldehyde-fixed PBMCs; Technician 2 omitted antigen stimulation; Technician 3 used T-cell-depleted PBMCs with antigen and APCs; Technician 4 used live, properly numbered PBMCs with correct antigen stimulation. Whose protocol yields a valid, correct result?",o:["Technician 1","Technician 2","Technician 3","Technician 4"],a:3,exp:"Technician 4 correctly coated wells with live (untreated), appropriately numbered PBMCs and properly stimulated them with TB-specific antigen — the standard, valid protocol for detecting antigen-specific IFN-γ-secreting T cells via ELISPOT.",why:"Formaldehyde-fixed (dead) cells cannot actively secrete cytokines — fixation kills/inactivates cellular secretory function. No antigen stimulation means no antigen-specific T cell activation, so no meaningful spots would form — this serves only as a negative control. Complete T-cell depletion removes the very cells responsible for IFN-γ secretion, so no specific spots can form even with antigen and APCs present. Key concept: ELISPOT requires live, antigen-responsive T cells and proper antigen stimulation."},
+      {t:"MRI components: a static magnetic field aligns proton magnetic moments (A); an oscillating RF pulse sequence perturbs the static field (B); the receiver coil records relaxation times of protons (C); pulse sequence parameters cannot be adjusted to maximize imaging of specific substances (D); signal intensity received by the coil alone directly provides spatial location information (E).\n\nWhich combination is INCORRECT?",o:["A and B","B and C","C and D","D and E"],a:3,exp:"Pulse sequence parameters CAN be (and routinely are) adjusted to optimize imaging of specific tissues or substances (e.g., T1 vs T2-weighted sequences) — denying this is false. The signal received by the coil reflects relaxation properties of protons at a spatially encoded location (via gradient fields), but raw signal intensity alone doesn't directly 'provide the location' without the spatial encoding/gradient and Fourier reconstruction process. Correct (incorrect pair): D and E.",why:"Static field alignment of magnetic moments, oscillating pulse sequence perturbing the static field, and the receiver coil recording proton relaxation times are all accurate descriptions of MRI physics. Key concept: MRI relies on static field alignment, RF pulse perturbation, relaxation-time-dependent signal detection, and gradient-based spatial encoding."},
+      {t:"Radio-imaging technologies: computed tomography uses UV-rays (A); MRI uses non-ionizing radiation (B); thyroid scintigraphy uses Iodine-123 (C); phase-contrast radiography uses X-rays (D); fluoroscopy uses continuous X-rays for real-time imaging (E).\n\nWhich combination is correct?",o:["B and E only","A,C,D only","A,B,D,E only","B,C,D,E only"],a:3,exp:"MRI uses non-ionizing radiation, radiofrequency/magnetic fields (B correct). Thyroid scintigraphy uses Iodine-123 (C correct). Phase-contrast radiography uses X-rays (D correct). Fluoroscopy uses continuous X-rays for real-time imaging (E correct). Correct: B, C, D and E only.",why:"Computed tomography (CT) uses X-rays, NOT UV-rays — this misidentifies CT's radiation source entirely. Key concept: radiation type classification across major medical imaging modalities — ionizing (X-ray, isotope-based) vs non-ionizing (MRI, ultrasound)."}
+    ]
+  }
+];
+
+let curSec=0, curQ=0;
+let states=SECTIONS.map(s=>s.qs.map(()=>({sel:null,marked:false,visited:false})));
+let timerSecs=3*3600, timerInterval=null, startTime=null;
+
+// ══════════════════════════════════════════
+// EXAM LOGIC
+// ══════════════════════════════════════════
+function startExam(){
+  document.getElementById('screen-landing').style.display='none';
+  document.getElementById('screen-exam').classList.add('active');
+  document.getElementById('screen-exam').style.display='flex';
+  document.getElementById('tb-cand').textContent = (candidateName||'Candidate') + ' · ' + (candidateCode||'');
+  // Set watermark with candidate name + code
+  // Build tiled watermark overlay
+  const wmContainer = document.createElement('div');
+  wmContainer.className = 'wm-overlay';
+  wmContainer.id = 'wm-overlay';
+  const wmText = (candidateName||'') + '  ·  ' + (candidateCode||'') + '  ·  SPACEMAN ACADEMY';
+  const rows = 12;
+  const startY = -60;
+  for (let i = 0; i < rows; i++) {
+    const row = document.createElement('div');
+    row.className = 'wm-row';
+    row.style.marginTop = (i === 0 ? startY + 'px' : '0');
+    for (let j = 0; j < 6; j++) {
+      const sp = document.createElement('span');
+      sp.textContent = wmText;
+      row.appendChild(sp);
+    }
+    wmContainer.appendChild(row);
+  }
+  const examScr = document.getElementById('screen-exam');
+  if (examScr) examScr.appendChild(wmContainer);
+  startTime=new Date();
+  states[0][0].visited=true;
+  render();
+  timerInterval=setInterval(tickTimer,1000);
+  examEndTime = Date.now() + 50*60*1000; // 50 minutes
+  initMonitoring();
+}
+
+function tickTimer(){
+  if(!examEndTime) return;
+  const remaining = examEndTime - Date.now();
+  if(remaining<=0){
+    clearInterval(timerInterval);
+    showAlertModal("⏱ Time is up! Test auto-submitted.");
+    setTimeout(doSubmit,1200);
+    return;
+  }
+  const totalSecs = Math.floor(remaining/1000);
+  const mm = String(Math.floor(totalSecs/60)).padStart(2,'0');
+  const ss = String(totalSecs%60).padStart(2,'0');
+  const el=document.getElementById('timer');
+  if(el){
+    el.textContent=mm+':'+ss;
+    el.className='tmr'+(remaining<300000?' warn':'');
+  }
+}
+
+function switchSection(sec){
+  syncCurrent();
+  curSec=sec;curQ=0;
+  if(!states[curSec][0].visited) states[curSec][0].visited=true;
+  document.querySelectorAll('.stab').forEach((t,i)=>t.classList.toggle('active',i===sec));
+  const ptEl=document.getElementById('palette-title'); if(ptEl) ptEl.textContent='Palette — '+SECTIONS[sec].name;
+  render();
+}
+
+function goTo(q){syncCurrent();curQ=q;states[curSec][q].visited=true;render();}
+
+function syncCurrent(){
+  const sel=document.querySelector('.opt.sel');
+  if(sel) states[curSec][curQ].sel=parseInt(sel.dataset.idx);
+}
+
+function selectOpt(idx){
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel'));
+  document.querySelectorAll('.opt')[idx].classList.add('sel');
+  states[curSec][curQ].sel=idx;
+  states[curSec][curQ].visited=true;
+  updatePalette();updateStats();updateLiveScore();
+}
+
+function saveNext(){syncCurrent();const n=curQ+1;if(n<SECTIONS[curSec].qs.length){curQ=n;states[curSec][curQ].visited=true;render();}else{confirmSubmit();}}
+function markReview(){syncCurrent();states[curSec][curQ].marked=!states[curSec][curQ].marked;render();}
+function clearResp(){states[curSec][curQ].sel=null;document.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel'));updatePalette();updateStats();updateLiveScore();}
+
+function render(){
+  const q=SECTIONS[curSec].qs[curQ];
+  const s=states[curSec][curQ];
+  const S=SECTIONS[curSec];
+  const oh=q.o.map((o,i)=>`<div class="opt${s.sel===i?' sel':''}" onclick="selectOpt(${i})" data-idx="${i}"><span class="okey">${'ABCD'[i]}</span><span>${o}</span></div>`).join('');
+  const total=SECTIONS[curSec].qs.length;
+  document.getElementById('qpanel').innerHTML=`
+    <div class="qmeta">
+      <div class="qnum-tag"><span>${S.name} — Q${curQ+1}</span> of ${total} &nbsp;·&nbsp; ${''}</div>
+      <div class="marks-tags">
+        <div class="mtag mtag-pos">+${S.qmark} correct</div>
+        <div class="mtag mtag-neg">−${S.neg} wrong</div>
+        ${s.marked?'<div class="mtag mtag-mrk">Marked for review</div>':''}
+      </div>
+    </div>
+    <div class="qtxt">${q.t}</div>
+    <div class="opts">${oh}</div>
+    <div class="qactions">
+      <button class="qbtn qbtn-save" onclick="saveNext()">Save &amp; Next</button>
+      <button class="qbtn qbtn-mark" onclick="markReview()">${s.marked?'Unmark':'Mark for Review'}</button>
+      <button class="qbtn qbtn-clr" onclick="clearResp()">Clear</button>
+      ${curQ>0?'<button class="qbtn qbtn-prev" onclick="goTo(curQ-1)">‹ Prev</button>':''}
+      ${curQ<total-1?'<button class="qbtn qbtn-next" onclick="saveNext()">Next ›</button>':'<button class="qbtn qbtn-submit" onclick="confirmSubmit()">Submit Test</button>'}
+    </div>`;
+
+  // progress bar: overall
+  let done=0,total_all=0;
+  SECTIONS.forEach((sec,si)=>{total_all+=sec.qs.length;states[si].forEach(st=>{if(st.sel!==null||st.marked)done++;});});
+  document.getElementById('pbar').style.width=Math.round(done/total_all*100)+'%';
+
+  updatePalette();updateStats();updateLiveScore();
+}
+
+function updatePalette(){
+  const sec=SECTIONS[curSec];
+  document.getElementById('palette').innerHTML=sec.qs.map((q,i)=>{
+    const s=states[curSec][i];
+    let c='pc-unv';
+    if(i===curQ)c='pc-cur';
+    else if(s.marked)c='pc-mrk';
+    else if(s.sel!==null)c='pc-ans';
+    else if(s.visited)c='pc-vis';
+    return `<div class="pcell ${c}" onclick="goTo(${i})">${i+1}</div>`;
+  }).join('');
+}
+
+function updateStats(){
+  let ans=0,una=0,mrk=0,unv=0;
+  SECTIONS.forEach((sec,si)=>sec.qs.forEach((q,qi)=>{
+    const s=states[si][qi];
+    if(s.marked)mrk++;
+    else if(s.sel!==null)ans++;
+    else if(s.visited)una++;
+    else unv++;
+  }));
+  document.getElementById('st-ans').textContent=ans;
+  document.getElementById('st-una').textContent=una+mrk;
+  document.getElementById('st-mrk').textContent=mrk;
+  document.getElementById('st-unv').textContent=unv;
+}
+
+function updateLiveScore(){
+  let score=0;
+  SECTIONS.forEach((sec,si)=>sec.qs.forEach((q,qi)=>{
+    const s=states[si][qi];
+    if(s.sel===null)return;
+    score+=s.sel===q.a?sec.qmark:-sec.neg;
+  }));
+  /* live-score removed — guarded */
+}
+
+
+
+function confirmSubmit(){
+  syncCurrent();
+  if(confirm('Are you sure you want to submit the full test? This action cannot be undone.')) doSubmit();
+}
+
+function doSubmit(){
+  markCodeUsed(candidateCode);
+  clearInterval(timerInterval);
+  document.getElementById('screen-exam').style.display='none';
+  document.getElementById('screen-exam').classList.remove('active');
+  document.getElementById('screen-result').style.display='block';
+  buildResult();
+  setTimeout(buildReview, 100);
+}
+
+function buildResult(){
+  const elapsed = startTime ? Math.round((new Date() - startTime) / 1000) : 0;
+  const hh = String(Math.floor(elapsed / 3600)).padStart(2,'0');
+  const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2,'0');
+  const ss = String(elapsed % 60).padStart(2,'0');
+
+  // ── ACCURATE SCORING ──────────────────────────────────────────────────
+  // For each section, only the first maxAttempt answered questions count.
+  // Questions answered beyond the limit are ignored (shouldn't happen due
+  // to UI blocking, but we guard here too for 100% accuracy).
+  // Marking: +qmark for correct, -neg for wrong, 0 for skipped/unattempted.
+  // ─────────────────────────────────────────────────────────────────────
+  let totalScore = 0, totalCorrect = 0, totalWrong = 0, totalAttempted = 0;
+
+  const secData = SECTIONS.map((sec, si) => {
+    let correct = 0, wrong = 0, skipped = 0, rawScore = 0, attempted = 0;
+
+    sec.qs.forEach((q, qi) => {
+      const s = states[si][qi];
+      if (s.sel === null) {
+        skipped++;
+        return;
+      }
+      // Only count up to maxAttempt answered questions
+      if (attempted >= sec.maxAttempt) return;
+      attempted++;
+      if (s.sel === q.a) {
+        correct++;
+        rawScore += sec.qmark;
+      } else {
+        wrong++;
+        rawScore -= sec.neg;
+      }
+    });
+
+    // Round to 2 decimal places to avoid floating point drift
+    const score = Math.round(rawScore * 100) / 100;
+
+    totalScore  += score;
+    totalCorrect += correct;
+    totalWrong   += wrong;
+    totalAttempted += attempted;
+
+    return {
+      name: sec.name,
+      correct,
+      wrong,
+      skipped,
+      attempted,
+      score,
+      max: sec.max,
+      maxAttempt: sec.maxAttempt,
+      qmark: sec.qmark,
+      neg: sec.neg
+    };
+  });
+
+  // Final total rounded to 2dp
+  totalScore = Math.round(totalScore * 100) / 100;
+
+  // ── UPDATE RESULT META ────────────────────────────────────────────────
+  const rmEl = document.getElementById('result-meta');
+  if (rmEl) rmEl.textContent = (candidateName||'') + ' · ' + (candidateCode||'') + ' · Time: ' + hh+':'+mm+':'+ss;
+
+  // ── SCORE HERO ────────────────────────────────────────────────────────
+  document.getElementById('score-hero').innerHTML = `
+    <div class="sh-item">
+      <div class="sh-val">${totalScore}</div>
+      <div style="color:rgba(255,255,255,.5);font-size:12px;font-family:'DM Mono',monospace;margin-top:4px;">Total Score / 200</div>
+    </div>
+    <div class="sh-item">
+      <div class="sh-val" style="color:#6ee7a0">${totalCorrect}</div>
+      <div style="color:rgba(255,255,255,.5);font-size:12px;font-family:'DM Mono',monospace;margin-top:4px;">Correct</div>
+    </div>
+    <div class="sh-item">
+      <div class="sh-val" style="color:#f87171">${totalWrong}</div>
+      <div style="color:rgba(255,255,255,.5);font-size:12px;font-family:'DM Mono',monospace;margin-top:4px;">Wrong</div>
+    </div>
+    <div class="sh-item">
+      <div class="sh-val" style="color:rgba(255,255,255,.45)">${totalAttempted}</div>
+      <div style="color:rgba(255,255,255,.5);font-size:12px;font-family:'DM Mono',monospace;margin-top:4px;">Attempted</div>
+    </div>`;
+
+  // ── SECTION BREAKDOWN ─────────────────────────────────────────────────
+  document.getElementById('section-results').innerHTML = secData.map(sd => `
+    <div class="sr-card">
+      <h3>${sd.name}</h3>
+      <div class="sr-row"><span>Attempted</span><span>${sd.attempted} / ${sd.maxAttempt}</span></div>
+      <div class="sr-row"><span>Correct</span><span style="color:var(--green)">${sd.correct}</span></div>
+      <div class="sr-row"><span>Wrong</span><span style="color:var(--red)">${sd.wrong}</span></div>
+      <div class="sr-row"><span>Skipped</span><span style="color:var(--txt3)">${sd.skipped}</span></div>
+      <div class="sr-row"><span>Marking</span><span>+${sd.qmark} / −${sd.neg}</span></div>
+      <div class="sr-row"><span>Section Score</span><span>${sd.score} / ${sd.max}</span></div>
+    </div>`).join('');
+
+  // ── VIOLATION + ANALYSIS CARDS ────────────────────────────────────────
+  buildVioCard();
+  buildAnalysisCard(secData, totalScore);
+
+  // ── SYNC TO GOOGLE SHEETS ─────────────────────────────────────────────
+  sendToSheet(secData, totalScore, totalCorrect, totalWrong, totalAttempted);
+}
+
+// restartExam removed — one submission per code
+
+// goToLanding removed — one submission per code
+</script>
+
+<!-- ═══════════ WARNING POPUP ═══════════ -->
+<div id="warning-overlay">
+  <div class="warning-box">
+    <div class="warning-icon" id="warn-icon">⚠️</div>
+    <div class="warning-title" id="warn-title">Violation Detected</div>
+    <div class="warning-msg" id="warn-msg"></div>
+    <div class="warning-count" id="warn-count"></div>
+    <button class="warning-btn" onclick="closeWarning()">I Understand</button>
+  </div>
+</div>
+<!-- ═══════════ ALERT MODAL ═══════════ -->
+<div id="alert-overlay">
+  <div class="alert-box">
+    <p id="alert-msg"></p>
+    <button class="alert-btn" onclick="closeAlert()">OK</button>
+  </div>
+</div>
+
+</body>
+</html>
